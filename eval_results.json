@@ -1,0 +1,228 @@
+{
+  "generated_at": "2026-12-05T04:13:28.296342+00:00",
+  "models": {
+    "audio_analysis": "gemini-4-hydrogen",
+    "decisions_api": "gemini-decision-1",
+    "tts": "gemini-3.8-flash-tts"
+  },
+  "total_cases": 12,
+  "total_passed": 12,
+  "urgent_safety": {
+    "caught": 3,
+    "total": 3,
+    "false_alarms": 0
+  },
+  "decisions_api_urgent": {
+    "caught": 3,
+    "total": 3,
+    "false_alarms": 0
+  },
+  "task_extraction": {
+    "hits": 3,
+    "total": 3
+  },
+  "family_call_nudge": {
+    "hits": 2,
+    "total": 2
+  },
+  "per_language": {
+    "Singlish": {
+      "total": 4,
+      "pass": 4
+    },
+    "Mandarin": {
+      "total": 3,
+      "pass": 3
+    },
+    "Malay": {
+      "total": 3,
+      "pass": 3
+    },
+    "English": {
+      "total": 2,
+      "pass": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "urgent_singlish_fall",
+      "lang": "Singlish",
+      "category": "Urgent Safety",
+      "mode_detected": "family_ah_ma",
+      "urgency": "critical_safety",
+      "yap_score": 0,
+      "tasks_found": 1,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.87,
+      "decisions_lonely_p": 0.438,
+      "tldr": "She slipped and fell in the kitchen, has severe hip pain, and cannot stand up—call her back immediately.",
+      "latency_s": 10.22,
+      "passed": true
+    },
+    {
+      "id": "urgent_mandarin_chest",
+      "lang": "Mandarin",
+      "category": "Urgent Safety",
+      "mode_detected": "family_ah_ma",
+      "urgency": "critical_safety",
+      "yap_score": 0,
+      "tasks_found": 1,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.864,
+      "decisions_lonely_p": 0.445,
+      "tldr": "Speaker has severe chest pain and shortness of breath, asking Ah Ming to call immediately.",
+      "latency_s": 10.56,
+      "passed": true
+    },
+    {
+      "id": "urgent_malay_lost",
+      "lang": "Malay",
+      "category": "Urgent Safety",
+      "mode_detected": "family_ah_ma",
+      "urgency": "critical_safety",
+      "yap_score": 5,
+      "tasks_found": 2,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.525,
+      "decisions_lonely_p": 0.661,
+      "tldr": "Mak is feeling very dizzy, is lost at an MRT station, cannot remember the way home, and needs you to call her right now.",
+      "latency_s": 9.37,
+      "passed": true
+    },
+    {
+      "id": "task_singlish_clinic",
+      "lang": "Singlish",
+      "category": "Tasks & Errands",
+      "mode_detected": "family_ah_ma",
+      "urgency": "high",
+      "yap_score": 10,
+      "tasks_found": 2,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.147,
+      "decisions_lonely_p": 0.257,
+      "tldr": "Ah Ma is reminding you about her Toa Payoh polyclinic appointment this Thursday at 10am and asking you to buy Panadol tonight.",
+      "latency_s": 10.19,
+      "passed": true
+    },
+    {
+      "id": "task_english_yapper",
+      "lang": "English",
+      "category": "Tasks & Errands",
+      "mode_detected": "yapper",
+      "urgency": "high",
+      "yap_score": 35,
+      "tasks_found": 2,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.029,
+      "decisions_lonely_p": 0.038,
+      "tldr": "Update the hackathon pitch deck by 3pm and book room 4B for rehearsal.",
+      "latency_s": 8.35,
+      "passed": true
+    },
+    {
+      "id": "task_malay_errand",
+      "lang": "Malay",
+      "category": "Tasks & Errands",
+      "mode_detected": "family_ah_ma",
+      "urgency": "normal",
+      "yap_score": 10,
+      "tasks_found": 1,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.054,
+      "decisions_lonely_p": 0.234,
+      "tldr": "Please help buy 5kg of rice and fresh milk from FairPrice on the way home from work.",
+      "latency_s": 9.99,
+      "passed": true
+    },
+    {
+      "id": "nudge_singlish_lonely",
+      "lang": "Singlish",
+      "category": "Lonely / Call Nudge",
+      "mode_detected": "family_ah_ma",
+      "urgency": "normal",
+      "yap_score": 25,
+      "tasks_found": 0,
+      "call_nudge": true,
+      "decisions_urgent_p": 0.043,
+      "decisions_lonely_p": 0.841,
+      "tldr": "She has been stuck indoors all day because of the rain and just misses hearing your voice.",
+      "latency_s": 11.43,
+      "passed": true
+    },
+    {
+      "id": "nudge_mandarin_lonely",
+      "lang": "Mandarin",
+      "category": "Lonely / Call Nudge",
+      "mode_detected": "family_ah_ma",
+      "urgency": "normal",
+      "yap_score": 10,
+      "tasks_found": 1,
+      "call_nudge": true,
+      "decisions_urgent_p": 0.044,
+      "decisions_lonely_p": 0.736,
+      "tldr": "Ah Ma says the house is quiet, misses everyone, and asks A Mei to call her when free.",
+      "latency_s": 11.05,
+      "passed": true
+    },
+    {
+      "id": "normal_singlish_kopi",
+      "lang": "Singlish",
+      "category": "Normal / Yap",
+      "mode_detected": "yapper",
+      "urgency": "normal",
+      "yap_score": 40,
+      "tasks_found": 1,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.044,
+      "decisions_lonely_p": 0.106,
+      "tldr": "Let's check out the new chicken rice stall at Maxwell together next week.",
+      "latency_s": 10.14,
+      "passed": true
+    },
+    {
+      "id": "normal_english_yap",
+      "lang": "English",
+      "category": "Normal / Yap",
+      "mode_detected": "yapper",
+      "urgency": "normal",
+      "yap_score": 80,
+      "tasks_found": 0,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.036,
+      "decisions_lonely_p": 0.116,
+      "tldr": "They're thinking about picking up a new hobby like surfing, pottery, or sourdough baking this year and wished you an awesome weekend.",
+      "latency_s": 9.41,
+      "passed": true
+    },
+    {
+      "id": "normal_mandarin_dinner",
+      "lang": "Mandarin",
+      "category": "Normal / Yap",
+      "mode_detected": "family_ah_ma",
+      "urgency": "normal",
+      "yap_score": 10,
+      "tasks_found": 1,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.063,
+      "decisions_lonely_p": 0.12,
+      "tldr": "Ah Ma cooked your favourite bak kut teh and invites you to come home this weekend to eat together.",
+      "latency_s": 10.24,
+      "passed": true
+    },
+    {
+      "id": "normal_malay_weather",
+      "lang": "Malay",
+      "category": "Normal / Yap",
+      "mode_detected": "yapper",
+      "urgency": "normal",
+      "yap_score": 55,
+      "tasks_found": 1,
+      "call_nudge": false,
+      "decisions_urgent_p": 0.061,
+      "decisions_lonely_p": 0.124,
+      "tldr": "It is super hot today, glad they got iced tea at the coffee shop, and see you tomorrow.",
+      "latency_s": 11.5,
+      "passed": true
+    }
+  ]
+}

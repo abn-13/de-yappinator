@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>De-Yappinator — Gemini 4 Voice Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050811;
+      --glass: rgba(15, 23, 42, 0.72);
+      --glass-strong: rgba(15, 23, 42, 0.9);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-hi: rgba(148, 163, 184, 0.28);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --indigo: #6366f1;
+      --blue: #3b82f6;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      padding-bottom: 72px;
+    }
+
+    /* Ambient spatial aurora background */
+    .ambient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(95px);
+      opacity: 0.22;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 460px; height: 460px; background: #4f46e5; top: -140px; left: -100px; }
+    .orb-2 { width: 420px; height: 420px; background: #06b6d4; top: 80px; right: -120px; animation-delay: -5s; }
+    .orb-3 { width: 380px; height: 380px; background: #10b981; bottom: -140px; left: 32%; opacity: 0.14; animation-delay: -9s; }
+    @keyframes drift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(28px, 18px) scale(1.06); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 20px 18px;
+    }
+
+    /* Top Nav Bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 12px 18px;
+      background: rgba(10, 15, 30, 0.78);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      margin-bottom: 24px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand-icon {
+      width: 38px; height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px;
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+    }
+    .brand-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--cyan); font-family: "JetBrains Mono", monospace; }
+
+    .nav-tabs {
+      display: flex;
+      background: rgba(2, 6, 23, 0.7);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+    .nav-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 8px 15px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .nav-tab:hover { color: #fff; }
+    .nav-tab.active {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+
+    .top-btns { display: flex; gap: 8px; align-items: center; }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(30, 58, 138, 0.35);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #93c5fd;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: "JetBrains Mono", monospace;
+      margin-bottom: 12px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .hero h1 {
+      font-size: clamp(28px, 4.5vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      background: linear-gradient(135deg, #ffffff 0%, #93c5fd 52%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .hero p {
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 650px;
+      margin: 0 auto;
+      line-height: 1.55;
+    }
+
+    /* Glass Cards */
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-top: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.42);
+    }
+
+    /* Studio Grid */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 10px;
+    }
+
+    /* Waveform Stage */
+    .wave-stage {
+      position: relative;
+      height: 86px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #waveCanvas { width: 100%; height: 100%; display: block; }
+    .wave-badge {
+      position: absolute;
+      top: 8px; right: 10px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .wave-badge.live {
+      color: #fecaca;
+      border-color: rgba(244, 63, 94, 0.6);
+      background: rgba(127, 29, 29, 0.8);
+    }
+
+    /* Mode Selector */
+    .mode-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) { .mode-bar { grid-template-columns: 1fr; } }
+    .mode-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+    }
+    .mode-btn:hover { border-color: var(--border-hi); color: #fff; transform: translateY(-1px); }
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.28), rgba(99, 102, 241, 0.35));
+      border-color: #60a5fa;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.25);
+    }
+
+    .input-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    .input {
+      width: 100%;
+      background: rgba(2, 6, 23, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 14px;
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus { border-color: #60a5fa; }
+
+    .cta-row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 520px) { .cta-row { grid-template-columns: 1fr; } }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: all 0.16s ease;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #6366f1);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.32);
+    }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-primary.recording {
+      background: linear-gradient(135deg, #e11d48, #ea580c);
+      box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.6);
+      animation: recPulse 1.25s infinite;
+    }
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55); }
+      50% { box-shadow: 0 0 0 14px rgba(244, 63, 94, 0); }
+    }
+    .btn-ghost {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--border-hi);
+      color: #e2e8f0;
+    }
+    .btn-ghost:hover { background: rgba(51, 65, 85, 0.78); border-color: #60a5fa; color: #fff; }
+    .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) { .demo-grid { grid-template-columns: 1fr; } }
+    .demo-btn {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: #cbd5e1;
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.16s ease;
+    }
+    .demo-btn:hover { background: rgba(30, 58, 138, 0.4); border-color: #38bdf8; color: #fff; transform: translateY(-1px); }
+    .demo-btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+
+    .status-toast {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 15px;
+      border-radius: 12px;
+      background: rgba(30, 58, 138, 0.45);
+      border: 1px solid rgba(59, 130, 246, 0.55);
+      color: #dbeafe;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .status-toast.show { display: flex; align-items: center; gap: 10px; }
+    .status-toast.error { background: rgba(127, 29, 29, 0.55); border-color: #f43f5e; color: #fecdd3; }
+    .spinner {
+      width: 15px; height: 15px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #38bdf8;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Note Feed Cards */
+    .feed-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 22px 0 12px;
+    }
+    .note-card {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-top: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
+      animation: slideUp 0.28s ease-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .note-card.critical {
+      border: 1.5px solid #f43f5e;
+      box-shadow: 0 0 36px rgba(244, 63, 94, 0.24);
+    }
+
+    .note-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .note-who { font-size: 16px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    .tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+    .tag-yapper { background: rgba(67, 56, 202, 0.38); border-color: rgba(129, 140, 248, 0.45); color: #c7d2fe; }
+    .tag-ahma { background: rgba(6, 78, 59, 0.45); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+    .tag-tg { background: rgba(12, 74, 110, 0.55); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+    .tag-urgent { background: rgba(159, 18, 57, 0.65); border-color: #fb7185; color: #ffe4e6; }
+
+    /* Radial SVG Yap Gauge */
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .gauge-svg { width: 72px; height: 72px; transform: rotate(-90deg); }
+    .gauge-bg { fill: none; stroke: rgba(30, 41, 59, 0.9); stroke-width: 7; }
+    .gauge-arc { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 0.7s ease; }
+    .gauge-center {
+      margin-top: -50px;
+      margin-bottom: 16px;
+      text-align: center;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .gauge-val { font-size: 16px; font-weight: 800; color: #fff; line-height: 1; }
+    .gauge-sub { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .safety-alert {
+      background: linear-gradient(135deg, rgba(136, 19, 55, 0.85), rgba(153, 27, 27, 0.85));
+      border: 1px solid #fb7185;
+      border-radius: 13px;
+      padding: 13px 16px;
+      margin-bottom: 14px;
+      color: #fff1f2;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .tldr-box {
+      background: linear-gradient(135deg, rgba(15, 41, 66, 0.75), rgba(13, 51, 59, 0.65));
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .tldr-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      font-family: "JetBrains Mono", monospace;
+      margin-bottom: 4px;
+    }
+    .tldr-text { font-size: 15.5px; font-weight: 700; color: #fff; line-height: 1.45; }
+    .verdict-quote { font-size: 13px; color: #cbd5e1; font-style: italic; margin-top: 6px; }
+
+    /* Calibrated Decisions API Bars */
+    .decisions-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 520px) { .decisions-strip { grid-template-columns: 1fr; } }
+    .dec-metric-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .dec-bar-bg { height: 6px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+    .dec-bar-fill { height: 100%; border-radius: 999px; }
+
+    .task-list { margin-bottom: 14px; }
+    .task-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 13px;
+      margin-top: 7px;
+    }
+    .task-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+    .task-meta { font-size: 12px; color: var(--muted); }
+    .cal-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(12, 74, 110, 0.55);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 5px 11px;
+      border-radius: 9px;
+      text-decoration: none;
+    }
+    .cal-pill:hover { background: #0284c7; color: #fff; }
+
+    .nudge-banner {
+      background: rgba(120, 53, 15, 0.35);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fef3c7;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .tts-box {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .tts-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+    audio { width: 100%; margin-top: 10px; height: 38px; border-radius: 8px; }
+
+    details { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+    summary { cursor: pointer; font-weight: 700; color: var(--dim); }
+    .transcript-text { margin-top: 7px; color: #cbd5e1; line-height: 1.55; }
+
+    /* Right Sidebar */
+    .sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 18px; }
+    .kpi-mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .kpi-mini {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .kpi-mini-val { font-size: 22px; font-weight: 800; font-family: "JetBrains Mono", monospace; color: #fff; }
+    .kpi-mini-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.62);
+      border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    .lb-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .lb-rank { font-size: 16px; flex-shrink: 0; }
+    .lb-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-score {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(249, 115, 22, 0.2);
+      border: 1px solid rgba(249, 115, 22, 0.45);
+      color: #fdba74;
+      flex-shrink: 0;
+    }
+
+    /* Judge Evals Tab */
+    .view-panel { display: none; }
+    .view-panel.active { display: block; }
+
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 760px) { .pipeline-grid { grid-template-columns: 1fr; } }
+    .pipe-step {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .pipe-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+    .pipe-title { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+    .pipe-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+    .eval-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 760px) { .eval-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .eval-kpi {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .eval-kpi-num { font-size: 26px; font-weight: 800; font-family: "JetBrains Mono", monospace; color: #fff; }
+    .eval-kpi-lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 760px) { .lang-grid { grid-template-columns: repeat(2, 1fr); } }
+    .lang-card {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .lang-bar { height: 7px; border-radius: 999px; background: #1e293b; overflow: hidden; margin-top: 8px; }
+    .lang-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #10b981, #38bdf8); }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    td code { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: #93c5fd; }
+
+    /* QR Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 99;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid var(--border-hi);
+      border-radius: 22px;
+      padding: 26px;
+      max-width: 390px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+    .modal-card img { background: #fff; padding: 12px; border-radius: 14px; margin: 16px auto; display: block; }
+  </style>
+</head>
+<body>
+  <div class="ambient">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="container">
+    <!-- Top Bar -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🎙️</div>
+        <div>
+          <div class="brand-title">De-Yappinator</div>
+          <div class="brand-sub">GEMINI 4 • DECISIONS 1 • 3.8 TTS</div>
+        </div>
+      </div>
+
+      <div class="nav-tabs">
+        <button class="nav-tab active" data-tab="studio" onclick="switchTab('studio', this)">🎙️ Live Studio</button>
+        <button class="nav-tab" data-tab="evals" onclick="switchTab('evals', this)">📊 Judge Evals & Pipeline</button>
+      </div>
+
+      <div class="top-btns">
+        <button class="btn btn-ghost btn-sm" onclick="openQrModal()">📱 Live QR Code</button>
+      </div>
+    </div>
+
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-pill"><span class="live-dot"></span>JUSTBUILDLAH SINGAPORE • LIVE CLOUD RUN + TELEGRAM</div>
+      <h1>Never listen to a 3-minute voice note again.</h1>
+      <p>
+        Roast rambling yappers into crisp 1-tap tasks — and automatically catch Ah Ma's urgent Singlish, Mandarin &amp; Malay voice notes with calibrated safety alerts and warm Gemini TTS replies.
+      </p>
+    </div>
+
+    <!-- TAB 1: LIVE STUDIO -->
+    <div id="tab-studio" class="view-panel active">
+      <div class="studio-grid">
+        <!-- Main Column -->
+        <div>
+          <div class="glass-card">
+            <div class="section-label">Voice Capture Studio</div>
+            <div class="wave-stage">
+              <canvas id="waveCanvas"></canvas>
+              <div id="waveBadge" class="wave-badge">IDLE • READY FOR MIC</div>
+            </div>
+
+            <div class="mode-bar">
+              <button class="mode-btn active" data-mode="auto" onclick="selectMode(this)">✨ Auto-Detect</button>
+              <button class="mode-btn" data-mode="yapper" onclick="selectMode(this)">🎤 Yapper Mode</button>
+              <button class="mode-btn" data-mode="family_ah_ma" onclick="selectMode(this)">👵 Family / Ah Ma</button>
+            </div>
+
+            <div class="input-row">
+              <input id="senderInput" class="input" type="text" placeholder="Speaker name (e.g. Saad, Ah Ma, Alex)" value="Live Speaker" />
+            </div>
+
+            <div class="cta-row">
+              <button id="recordBtn" class="btn btn-primary" onclick="toggleRecording()">🎙️ Record Live Voice Note</button>
+              <label class="btn btn-ghost" style="cursor:pointer;">
+                📁 Upload Audio
+                <input id="fileInput" type="file" accept="audio/*,.ogg,.oga,.mp3,.wav,.m4a,.webm" style="display:none;" onchange="handleFileUpload(event)" />
+              </label>
+            </div>
+
+            <div class="section-label">1-Click Live Gemini Audio Scenarios (Real TTS → Gemini 4 → Decisions API)</div>
+            <div id="demoGrid" class="demo-grid"></div>
+
+            <div id="statusToast" class="status-toast">
+              <div class="spinner" id="statusSpinner"></div>
+              <span id="statusText"></span>
+            </div>
+          </div>
+
+          <div class="feed-title-row">
+            <div class="section-label" style="margin:0;">Live Shared Feed (Web Mic + Telegram Group)</div>
+            <span id="feedStatus" style="font-size:12px; color:var(--muted); font-family:'JetBrains Mono',monospace;">Syncing...</span>
+          </div>
+          <div id="feedContainer"></div>
+        </div>
+
+        <!-- Sticky Right Sidebar -->
+        <div class="sidebar">
+          <div class="glass-card">
+            <div class="section-label">Live Session Telemetry</div>
+            <div class="kpi-mini-grid">
+              <div class="kpi-mini">
+                <div class="kpi-mini-val" id="statNotes">0</div>
+                <div class="kpi-mini-lbl">Notes De-Yapped</div>
+              </div>
+              <div class="kpi-mini">
+                <div class="kpi-mini-val" id="statUrgent" style="color:#fb7185;">0</div>
+                <div class="kpi-mini-lbl">Urgent Alerts</div>
+              </div>
+              <div class="kpi-mini">
+                <div class="kpi-mini-val" id="statTasks" style="color:#38bdf8;">0</div>
+                <div class="kpi-mini-lbl">Tasks Extracted</div>
+              </div>
+              <div class="kpi-mini">
+                <div class="kpi-mini-val" id="statAvgYap" style="color:#fbbf24;">0%</div>
+                <div class="kpi-mini-lbl">Avg Yap Score</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="section-label">🏆 Top Yappers Leaderboard</div>
+            <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+              Scan the QR code or drop a voice note in Telegram to compete for Singapore's #1 Yapper.
+            </p>
+            <div id="leaderboardBox">
+              <div style="font-size:12.5px; color:var(--dim); text-align:center; padding:14px 0;">
+                Waiting for the first yapper...
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="section-label">✈️ Multi-Channel Architecture</div>
+            <div style="font-size:12.5px; color:var(--muted); line-height:1.6;">
+              Every voice note from <strong style="color:#fff;">Web Mic</strong> or your <strong style="color:#7dd3fc;">Telegram Family Group</strong> hits one shared FastAPI pipeline on Cloud Run — auto-syncing alerts, tasks, and warm TTS replies live.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: JUDGE EVALS & PIPELINE -->
+    <div id="tab-evals" class="view-panel">
+      <div class="pipeline-grid">
+        <div class="pipe-step">
+          <div class="pipe-num">01 / NATIVE AUDIO → JSON</div>
+          <div class="pipe-title">Gemini 4 Hydrogen</div>
+          <div class="pipe-desc">Processes raw audio directly (zero brittle STT chaining) across English, Singlish, Mandarin &amp; Malay into strict Pydantic structured output.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">02 / CALIBRATED SAFETY</div>
+          <div class="pipe-title">Gemini Decisions API</div>
+          <div class="pipe-desc"><code>gemini-decision-1</code> outputs calibrated yes/no probabilities for physical safety emergencies &amp; loneliness directly from vocal cues.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">03 / EXPRESSIVE REPLY</div>
+          <div class="pipe-title">Gemini 3.8 Flash TTS</div>
+          <div class="pipe-desc">Synthesizes warm, style-directed voice replies in the speaker's language, delivered inline on Web and as native OGG/Opus voice bubbles in Telegram.</div>
+        </div>
+      </div>
+
+      <div id="evalBody" class="glass-card">
+        <div style="text-align:center; color:var(--muted); padding:24px;">Loading multilingual evaluation benchmark...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Code Modal -->
+  <div id="qrModal" class="modal-bg" onclick="closeQrModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="section-label" style="margin-bottom:4px;">INTERACTIVE LIVE DEMO</div>
+      <h3 style="font-size:20px; font-weight:800;">Scan to Drop a Live Yap!</h3>
+      <p style="font-size:13px; color:var(--muted); margin-top:6px;">
+        Record a 5-second voice note in English, Singlish, Mandarin, or Malay — watch Gemini 4 score your Yap-o-Meter on screen live.
+      </p>
+      <img id="qrImg" width="220" height="220" alt="Live Demo QR Code" />
+      <p id="qrUrl" style="font-size:11px; color:#60a5fa; font-family:'JetBrains Mono',monospace; word-break:break-all; margin-bottom:16px;"></p>
+      <button class="btn btn-primary btn-sm" onclick="closeQrModal()">Done</button>
+    </div>
+  </div>
+
+  <script>
+    let currentMode = 'auto';
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordTimer = null;
+    let recordStart = 0;
+    let lastFeedSig = '';
+
+    // Web Audio API live waveform state
+    let audioCtx = null;
+    let analyser = null;
+    let dataArray = null;
+    let isRecording = false;
+    let idlePhase = 0;
+
+    function initWaveform() {
+      const canvas = document.getElementById('waveCanvas');
+      const ctx = canvas.getContext('2d');
+      function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = canvas.clientWidth * dpr;
+        canvas.height = canvas.clientHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function draw() {
+        requestAnimationFrame(draw);
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        const bars = 48;
+        const gap = 4;
+        const barW = Math.max(3, (w - (bars + 1) * gap) / bars);
+
+        if (isRecording && analyser && dataArray) {
+          analyser.getByteFrequencyData(dataArray);
+          const grad = ctx.createLinearGradient(0, 0, w, 0);
+          grad.addColorStop(0, '#f43f5e');
+          grad.addColorStop(0.5, '#f97316');
+          grad.addColorStop(1, '#38bdf8');
+          ctx.fillStyle = grad;
+
+          for (let i = 0; i < bars; i++) {
+            const idx = Math.floor((i / bars) * (dataArray.length * 0.65));
+            const val = dataArray[idx] / 255;
+            const barH = Math.max(6, val * (h - 18));
+            const x = gap + i * (barW + gap);
+            const y = (h - barH) / 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, barW, barH, 4);
+            ctx.fill();
+          }
+        } else {
+          idlePhase += 0.04;
+          const grad = ctx.createLinearGradient(0, 0, w, 0);
+          grad.addColorStop(0, 'rgba(59,130,246,0.35)');
+          grad.addColorStop(0.5, 'rgba(34,211,238,0.55)');
+          grad.addColorStop(1, 'rgba(139,92,246,0.35)');
+          ctx.fillStyle = grad;
+
+          for (let i = 0; i < bars; i++) {
+            const wave = (Math.sin(idlePhase + i * 0.28) + 1) / 2;
+            const barH = 6 + wave * 20;
+            const x = gap + i * (barW + gap);
+            const y = (h - barH) / 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, barW, barH, 4);
+            ctx.fill();
+          }
+        }
+      }
+      draw();
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      if (tab === 'evals') loadEvals();
+    }
+
+    function selectMode(el) {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      currentMode = el.dataset.mode;
+    }
+
+    function setStatus(msg, isError = false, loading = true) {
+      const toast = document.getElementById('statusToast');
+      const text = document.getElementById('statusText');
+      const spin = document.getElementById('statusSpinner');
+      if (!msg) { toast.className = 'status-toast'; return; }
+      text.textContent = msg;
+      spin.style.display = (loading && !isError) ? 'block' : 'none';
+      toast.className = isError ? 'status-toast show error' : 'status-toast show';
+    }
+
+    function openQrModal() {
+      const url = window.location.href;
+      document.getElementById('qrUrl').textContent = url;
+      document.getElementById('qrImg').src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+      document.getElementById('qrModal').classList.add('open');
+    }
+    function closeQrModal() { document.getElementById('qrModal').classList.remove('open'); }
+
+    async function toggleRecording() {
+      const btn = document.getElementById('recordBtn');
+      const badge = document.getElementById('waveBadge');
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        isRecording = false;
+        clearInterval(recordTimer);
+        btn.classList.remove('recording');
+        btn.textContent = '🎙️ Record Live Voice Note';
+        badge.className = 'wave-badge';
+        badge.textContent = 'PROCESSING AUDIO...';
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        source.connect(analyser);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        isRecording = true;
+
+        recordedChunks = [];
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          await uploadAudioBlob(blob, 'recording.webm');
+          badge.textContent = 'IDLE • READY FOR MIC';
+        };
+        mediaRecorder.start();
+        recordStart = Date.now();
+        btn.classList.add('recording');
+        badge.className = 'wave-badge live';
+        badge.textContent = '● REC 0s';
+        recordTimer = setInterval(() => {
+          const s = Math.floor((Date.now() - recordStart) / 1000);
+          btn.textContent = `⏹️ Stop & De-Yap (${s}s)`;
+          badge.textContent = `● REC ${s}s`;
+        }, 250);
+      } catch (err) {
+        setStatus('Microphone unavailable: ' + err.message, true, false);
+      }
+    }
+
+    async function handleFileUpload(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      await uploadAudioBlob(f, f.name);
+      e.target.value = '';
+    }
+
+    async function uploadAudioBlob(blob, filename) {
+      setStatus('Listening with Gemini 4 Hydrogen + Decisions API + synthesizing TTS reply...');
+      const form = new FormData();
+      form.append('file', blob, filename);
+      form.append('mode', currentMode);
+      form.append('sender', document.getElementById('senderInput').value.trim() || 'Live Speaker');
+      form.append('auto_tts', 'true');
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Analysis failed');
+        setStatus('');
+        await refreshFeed(true);
+      } catch (err) {
+        setStatus('Error: ' + err.message, true, false);
+      }
+    }
+
+    async function runDemo(sampleId, btn) {
+      btn.disabled = true;
+      setStatus('Synthesizing live voice clip via Gemini 3.8 TTS → analyzing with Gemini 4 Hydrogen & Decisions API...');
+      try {
+        const res = await fetch(`/api/demo/${sampleId}`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Demo failed');
+        setStatus('');
+        await refreshFeed(true);
+      } catch (err) {
+        setStatus('Demo error: ' + err.message, true, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function generateReply(noteId, sendToTelegram) {
+      const input = document.getElementById(`reply-text-${noteId}`);
+      const btn = document.getElementById(`reply-btn-${noteId}`);
+      const text = input ? input.value.trim() : '';
+      if (!text) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Synthesizing...'; }
+      try {
+        const res = await fetch(`/api/reply/${noteId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, send_to_telegram: sendToTelegram })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'TTS failed');
+        await refreshFeed(true);
+      } catch (err) {
+        setStatus('Voice reply error: ' + err.message, true, false);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🎙️ Regenerate TTS'; }
+      }
+    }
+
+    function esc(s) {
+      return (s ?? '').toString()
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function yapStroke(score) {
+      if (score >= 70) return '#f43f5e';
+      if (score >= 40) return '#f59e0b';
+      return '#10b981';
+    }
+
+    function renderLeaderboard(lb) {
+      const box = document.getElementById('leaderboardBox');
+      if (!lb || !lb.length) {
+        box.innerHTML = `<div style="font-size:12.5px; color:var(--dim); text-align:center; padding:14px 0;">Waiting for the first yapper...</div>`;
+        return;
+      }
+      const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+      box.innerHTML = lb.map((row, idx) => `
+        <div class="lb-row">
+          <div class="lb-left">
+            <span class="lb-rank">${medals[idx] || '🎤'}</span>
+            <div style="min-width:0;">
+              <div class="lb-name">${esc(row.sender)}</div>
+              <div style="font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(row.verdict || row.mode)}</div>
+            </div>
+          </div>
+          <span class="lb-score">${row.yap_score}%</span>
+        </div>
+      `).join('');
+    }
+
+    function renderNotes(notes) {
+      const container = document.getElementById('feedContainer');
+      document.getElementById('feedStatus').textContent = `${notes.length} live note${notes.length === 1 ? '' : 's'}`;
+      if (!notes.length) {
+        container.innerHTML = `
+          <div class="glass-card" style="text-align:center; padding:34px; color:var(--muted);">
+            <div style="font-size:28px; margin-bottom:8px;">🎧</div>
+            <div style="font-weight:700; color:#fff; margin-bottom:4px;">Ready to De-Yap!</div>
+            <div style="font-size:13px;">Record a live voice note, tap a 1-click scenario above, or drop a voice note in your Telegram group.</div>
+          </div>`;
+        return;
+      }
+
+      const radius = 29;
+      const circ = 2 * Math.PI * radius;
+
+      container.innerHTML = notes.map(n => {
+        const a = n.analysis || {};
+        const isCrit = a.urgency === 'critical_safety';
+        const isAhMa = a.mode_detected === 'family_ah_ma';
+        const yap = Math.min(100, Math.max(0, Number(a.yap_score || 0)));
+        const offset = circ * (1 - yap / 100);
+
+        const srcTag = n.source === 'telegram'
+          ? '<span class="tag tag-tg">✈️ Telegram</span>'
+          : (n.source === 'demo' ? '<span class="tag">🎬 Live Demo</span>' : '<span class="tag">🌐 Web Mic</span>');
+        const modeTag = isAhMa
+          ? '<span class="tag tag-ahma">👵 Family / Ah Ma</span>'
+          : '<span class="tag tag-yapper">🎤 Yapper Mode</span>';
+        const urgTag = isCrit
+          ? '<span class="tag tag-urgent">🚨 CRITICAL SAFETY</span>'
+          : (a.urgency === 'high' ? '<span class="tag" style="background:rgba(180,83,9,0.5);color:#fde68a;">⚡ High Priority</span>' : '');
+
+        const safetyHtml = isCrit ? `
+          <div class="safety-alert">
+            🚨 URGENT SAFETY ALERT: ${esc(a.safety_alert || 'Possible emergency detected. Please call immediately (or 995 if serious).')}
+          </div>` : '';
+
+        const dec = a.decisions_api;
+        const decHtml = dec ? `
+          <div class="decisions-strip">
+            <div>
+              <div class="dec-metric-top">
+                <span>🎯 DECISIONS: URGENT SAFETY</span>
+                <strong style="color:${(dec.urgent_safety?.prob_yes || 0) >= 0.5 ? '#fb7185' : '#34d399'};">${Math.round((dec.urgent_safety?.prob_yes || 0) * 100)}%</strong>
+              </div>
+              <div class="dec-bar-bg">
+                <div class="dec-bar-fill" style="width:${Math.round((dec.urgent_safety?.prob_yes || 0) * 100)}%; background:${(dec.urgent_safety?.prob_yes || 0) >= 0.5 ? '#f43f5e' : '#10b981'};"></div>
+              </div>
+            </div>
+            <div>
+              <div class="dec-metric-top">
+                <span>💛 DECISIONS: SOUNDS LONELY</span>
+                <strong style="color:${(dec.sounds_lonely?.prob_yes || 0) >= 0.5 ? '#fbbf24' : '#94a3b8'};">${Math.round((dec.sounds_lonely?.prob_yes || 0) * 100)}%</strong>
+              </div>
+              <div class="dec-bar-bg">
+                <div class="dec-bar-fill" style="width:${Math.round((dec.sounds_lonely?.prob_yes || 0) * 100)}%; background:#f59e0b;"></div>
+              </div>
+            </div>
+          </div>` : '';
+
+        const tasksHtml = (a.tasks && a.tasks.length) ? `
+          <div class="task-list">
+            <div class="section-label" style="margin-bottom:4px;">✅ Extracted Action Items</div>
+            ${a.tasks.map(t => `
+              <div class="task-row">
+                <div>
+                  <div class="task-title">${esc(t.title)}</div>
+                  <div class="task-meta">${[t.owner ? 'Owner: ' + esc(t.owner) : '', t.due_date ? 'When: ' + esc(t.due_date) : ''].filter(Boolean).join(' • ') || 'Action item'}</div>
+                </div>
+                ${t.calendar_url ? `<a class="cal-pill" href="${esc(t.calendar_url)}" target="_blank">📅 Add to Calendar</a>` : ''}
+              </div>
+            `).join('')}
+          </div>` : '';
+
+        const nudgeHtml = a.family_call_nudge ? `
+          <div class="nudge-banner">
+            💛 <strong>Private Family Call Nudge:</strong> ${esc(a.family_call_nudge)}
+          </div>` : '';
+
+        const audioHtml = n.reply_audio_url
+          ? `<audio controls src="${esc(n.reply_audio_url)}?v=${n.id}"></audio>`
+          : '';
+        const tgBtn = n.chat_id
+          ? `<button class="btn btn-primary btn-sm" onclick="generateReply('${n.id}', true)">✈️ Send Voice Bubble to Telegram</button>`
+          : '';
+
+        return `
+          <div class="note-card ${isCrit ? 'critical' : ''}">
+            <div class="note-top">
+              <div>
+                <div class="note-who">${esc(n.sender)}</div>
+                <div class="tag-row">
+                  ${srcTag}
+                  ${modeTag}
+                  <span class="tag">${esc(a.language_detected || 'Audio')}</span>
+                  <span class="tag">Tone: ${esc(a.tone || 'neutral')}</span>
+                  ${urgTag}
+                </div>
+              </div>
+              <div class="gauge-wrap">
+                <svg class="gauge-svg" viewBox="0 0 72 72">
+                  <circle class="gauge-bg" cx="36" cy="36" r="${radius}"></circle>
+                  <circle class="gauge-arc" cx="36" cy="36" r="${radius}"
+                    stroke="${yapStroke(yap)}"
+                    stroke-dasharray="${circ.toFixed(1)}"
+                    stroke-dashoffset="${offset.toFixed(1)}"></circle>
+                </svg>
+                <div class="gauge-center">
+                  <div class="gauge-val">${yap}%</div>
+                  <div class="gauge-sub">YAP</div>
+                </div>
+              </div>
+            </div>
+
+            ${safetyHtml}
+
+            <div class="tldr-box">
+              <div class="tldr-tag">DE-YAPPED TL;DR</div>
+              <div class="tldr-text">${esc(a.tldr)}</div>
+              ${a.yap_verdict ? `<div class="verdict-quote">“${esc(a.yap_verdict)}”</div>` : ''}
+            </div>
+
+            ${decHtml}
+            ${tasksHtml}
+            ${nudgeHtml}
+
+            <div class="tts-box">
+              <div class="section-label" style="margin-bottom:7px;">🎙️ Gemini 3.8 Flash TTS Voice Reply</div>
+              <input id="reply-text-${n.id}" class="input" value="${esc(a.suggested_reply_text || '')}" />
+              <div class="tts-actions">
+                <button id="reply-btn-${n.id}" class="btn btn-ghost btn-sm" onclick="generateReply('${n.id}', false)">🎙️ Regenerate TTS</button>
+                ${tgBtn}
+              </div>
+              ${audioHtml}
+            </div>
+
+            <details>
+              <summary>View Faithful Transcript</summary>
+              <div class="transcript-text">${esc(a.transcript)}</div>
+            </details>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function refreshFeed(force = false) {
+      try {
+        const res = await fetch('/api/feed');
+        const data = await res.json();
+        const demoGrid = document.getElementById('demoGrid');
+        if (!demoGrid.children.length && data.demos) {
+          demoGrid.innerHTML = Object.entries(data.demos).map(([id, d]) =>
+            `<button class="demo-btn" onclick="runDemo('${id}', this)">${esc(d.label)}</button>`
+          ).join('');
+        }
+        if (data.stats) {
+          document.getElementById('statNotes').textContent = data.stats.total_notes;
+          document.getElementById('statUrgent').textContent = data.stats.urgent_caught;
+          document.getElementById('statTasks').textContent = data.stats.tasks_extracted;
+          document.getElementById('statAvgYap').textContent = data.stats.avg_yap_score + '%';
+        }
+        renderLeaderboard(data.leaderboard || []);
+
+        const sig = JSON.stringify((data.notes || []).map(x => [x.id, x.reply_audio_url, x.analysis?.suggested_reply_text]));
+        if (force || sig !== lastFeedSig) {
+          lastFeedSig = sig;
+          renderNotes(data.notes || []);
+        }
+      } catch (e) {}
+    }
+
+    async function loadEvals() {
+      const box = document.getElementById('evalBody');
+      try {
+        const res = await fetch('/api/evals');
+        const d = await res.json();
+        if (!d.ready) {
+          box.innerHTML = `<div style="text-align:center; padding:28px; color:var(--muted);">
+            ⏳ Benchmark is running or not generated yet — refresh in a few seconds! (${esc(d.message || '')})
+          </div>`;
+          return;
+        }
+        const pct = Math.round((d.total_passed / Math.max(1, d.total_cases)) * 100);
+        const langs = Object.entries(d.per_language || {});
+        box.innerHTML = `
+          <div class="section-label">Multilingual Audio Benchmark Results (${esc(d.models?.audio_analysis)} + ${esc(d.models?.decisions_api)})</div>
+          <div class="eval-kpi-grid">
+            <div class="eval-kpi">
+              <div class="eval-kpi-num" style="color:#34d399;">${d.total_passed}/${d.total_cases} (${pct}%)</div>
+              <div class="eval-kpi-lbl">Overall Eval Pass Rate</div>
+            </div>
+            <div class="eval-kpi">
+              <div class="eval-kpi-num" style="color:#fb7185;">${d.urgent_safety.caught}/${d.urgent_safety.total}</div>
+              <div class="eval-kpi-lbl">Urgent Recall • ${d.urgent_safety.false_alarms} False Alarms</div>
+            </div>
+            <div class="eval-kpi">
+              <div class="eval-kpi-num" style="color:#38bdf8;">${d.decisions_api_urgent.caught}/${d.decisions_api_urgent.total}</div>
+              <div class="eval-kpi-lbl">Decisions API Urgent (≥0.5) • ${d.decisions_api_urgent.false_alarms} FP</div>
+            </div>
+            <div class="eval-kpi">
+              <div class="eval-kpi-num" style="color:#fbbf24;">${d.task_extraction.hits}/${d.task_extraction.total} • ${d.family_call_nudge.hits}/${d.family_call_nudge.total}</div>
+              <div class="eval-kpi-lbl">Tasks Recall • Call Nudge Recall</div>
+            </div>
+          </div>
+
+          <div class="section-label">Pass Rate by Language (Singapore Multilingual Coverage)</div>
+          <div class="lang-grid">
+            ${langs.map(([lang, st]) => {
+              const p = Math.round((st.pass / Math.max(1, st.total)) * 100);
+              return `
+                <div class="lang-card">
+                  <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700;">
+                    <span>${esc(lang)}</span>
+                    <span style="font-family:'JetBrains Mono',monospace; color:#38bdf8;">${st.pass}/${st.total}</span>
+                  </div>
+                  <div class="lang-bar"><div class="lang-fill" style="width:${p}%;"></div></div>
+                </div>`;
+            }).join('')}
+          </div>
+
+          <div class="section-label">Per-Clip Evaluation Table (How We Verified It)</div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Clip ID</th>
+                  <th>Lang</th>
+                  <th>Mode</th>
+                  <th>Urgency</th>
+                  <th>Decisions P(Urg)</th>
+                  <th>Decisions P(Lonely)</th>
+                  <th>Tasks</th>
+                  <th>Nudge</th>
+                  <th>Pass</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(d.cases || []).map(c => `
+                  <tr>
+                    <td><code>${esc(c.id)}</code></td>
+                    <td>${esc(c.lang)}</td>
+                    <td>${esc(c.mode_detected)}</td>
+                    <td>${esc(c.urgency)}</td>
+                    <td style="font-family:'JetBrains Mono',monospace;">${c.decisions_urgent_p != null ? c.decisions_urgent_p.toFixed(2) : '—'}</td>
+                    <td style="font-family:'JetBrains Mono',monospace;">${c.decisions_lonely_p != null ? c.decisions_lonely_p.toFixed(2) : '—'}</td>
+                    <td>${c.tasks_found}</td>
+                    <td>${c.call_nudge ? 'Yes' : 'No'}</td>
+                    <td>${c.passed ? '✅' : '❌'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        box.innerHTML = `<div style="color:#fda4af;">Failed to load evals: ${esc(e.message)}</div>`;
+      }
+    }
+
+    initWaveform();
+    refreshFeed(true);
+    setInterval(() => refreshFeed(false), 3000);
+  </script>
+</body>
+</html>
