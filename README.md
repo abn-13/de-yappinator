@@ -5,6 +5,9 @@
 
 Built from scratch at **JustBuildLah with Gemini 4 for Everyone (Google Singapore, Technical Developers Track)**.
 
+- **Live Cloud Run App:** https://de-yappinator-494890693691.asia-southeast1.run.app
+- **GitHub Repository:** https://github.com/abn-13/de-yappinator
+
 ## Architecture (4-Model Gemini Pipeline)
 
 ```mermaid

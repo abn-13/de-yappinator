@@ -22,24 +22,40 @@ REPLY_PERSONAS: Dict[str, Dict[str, str]] = {
         "short": "GRANDCHILD",
         "voice": "Kore",
         "style": "warm, loving, reassuring Singaporean grandchild speaking gently and naturally",
+        "rewrite_instruction": (
+            "Write a warm, loving, reassuring 1-2 sentence reply like a caring Singaporean grandchild or family member. "
+            "Match the speaker's language (English/Singlish/Mandarin/Malay). Confirm we heard them clearly and reassure them."
+        ),
     },
     "savage_roast": {
         "label": "🔥 Savage Roast Host",
         "short": "ROAST HOST",
         "voice": "Puck",
         "style": "witty, playful, deadpan comedy roast host teasing a rambling friend with brisk comedic timing",
+        "rewrite_instruction": (
+            "Write a sharp, hilarious, playful 1-2 sentence comedy roast teasing them for sending a rambling voice note "
+            "(reference their exact topic and yap score!), while still acknowledging the actual request/task. Keep it punchy, fun, and hackathon-stage friendly."
+        ),
     },
     "radio_1980s": {
         "label": "📻 1980s Radio Anchor",
         "short": "80S RADIO",
         "voice": "Charon",
         "style": "energetic vintage 1980s FM radio DJ announcer with crisp, punchy, dramatic broadcast delivery",
+        "rewrite_instruction": (
+            "Write an energetic, dramatic 1-2 sentence 1980s FM radio DJ broadcast sign-off acknowledging their voice note "
+            "(e.g. 'Coming to you live on FM 98.7!' + their key task/message). Keep it punchy and hilarious when read aloud."
+        ),
     },
     "corporate_polite": {
         "label": "💼 Ultra-Polite Corporate",
         "short": "CORPORATE",
         "voice": "Aoede",
         "style": "hyper-polished, calm, subtly hilarious overly polite corporate executive assistant",
+        "rewrite_instruction": (
+            "Write a hilariously over-polished, ultra-polite 1-2 sentence corporate executive reply using buzzwords "
+            "(e.g. 'circling back', 'per your expansive audio memo', 'aligning on deliverables') while confirming their actual message/tasks."
+        ),
     },
 }
 
@@ -420,6 +436,59 @@ def analyze_voice_note(
     data["original_duration_s"] = orig_duration
     data["model_used"] = GEMINI_MODEL
     return data
+
+
+def convert_to_browser_wav(audio_bytes: bytes, mime_type: str) -> tuple[bytes, str]:
+    """Ensure original audio is playable in every browser (Chrome + Safari) via WAV conversion if needed."""
+    if mime_type in {"audio/wav", "audio/mp3", "audio/mp4"}:
+        return audio_bytes, mime_type
+    if not shutil.which("ffmpeg"):
+        return audio_bytes, mime_type
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".input", delete=True) as src, tempfile.NamedTemporaryFile(
+            suffix=".wav", delete=True
+        ) as dst:
+            src.write(audio_bytes)
+            src.flush()
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", src.name, "-ac", "1", "-ar", "16000", dst.name],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return dst.read(), "audio/wav"
+    except Exception:
+        return audio_bytes, mime_type
+
+
+def rewrite_reply_for_persona(
+    sender: str,
+    analysis: Dict[str, Any],
+    persona_key: str,
+) -> str:
+    """Use Gemini 4 Hydrogen to genuinely rewrite the reply script in the chosen persona's voice."""
+    p_cfg = REPLY_PERSONAS.get(persona_key) or REPLY_PERSONAS["warm_grandchild"]
+    tasks_str = ", ".join(t.get("title", "") for t in (analysis.get("tasks") or [])) or "none"
+    prompt = (
+        f"You are writing a short spoken voice-note reply to {sender}.\n"
+        f"Context from their voice note:\n"
+        f"- Language: {analysis.get('language_detected', 'English')}\n"
+        f"- Mode: {analysis.get('mode_detected', 'yapper')}\n"
+        f"- Yap Score: {analysis.get('yap_score', 50)}%\n"
+        f"- TL;DR: {analysis.get('tldr', '')}\n"
+        f"- Tasks: {tasks_str}\n"
+        f"- Transcript snippet: {(analysis.get('transcript') or '')[:300]}\n\n"
+        f"Persona instructions: {p_cfg['rewrite_instruction']}\n"
+        f"Return ONLY the exact spoken reply text (1-2 crisp sentences, max 30 words). No quotes, no markdown, no stage directions."
+    )
+    client = genai.Client(api_key=_get_api_key())
+    interaction = client.interactions.create(
+        model=GEMINI_MODEL,
+        input=prompt,
+        store=False,
+    )
+    text = (interaction.output_text or "").strip().strip('"').strip("'")
+    return text or analysis.get("suggested_reply_text") or "Got your voice note!"
 
 
 def synthesize_voice_reply(

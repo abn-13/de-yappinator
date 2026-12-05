@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 # Thread-safe in-memory store for the live shared feed (Web + Telegram)
 _lock = threading.Lock()
 _notes: List[Dict[str, Any]] = []
+_original_audio: Dict[str, tuple[bytes, str]] = {}
 _audio_replies: Dict[str, tuple[bytes, str]] = {}
 _audio_briefings: Dict[str, tuple[bytes, str]] = {}
 _stickers: Dict[str, tuple[bytes, str]] = {}
@@ -69,6 +70,8 @@ def add_note(
     sender: str,
     analysis: Dict[str, Any],
     chat_id: Optional[int] = None,
+    original_audio_bytes: Optional[bytes] = None,
+    original_mime: str = "audio/wav",
     reply_audio_bytes: Optional[bytes] = None,
     reply_mime: str = "audio/wav",
     reply_persona: str = "warm_grandchild",
@@ -91,11 +94,15 @@ def add_note(
         "briefing_duration_s": briefing_duration_s,
         "seconds_saved": seconds_saved,
         "reply_persona": reply_persona,
+        "original_audio_url": None,
         "reply_audio_url": None,
         "briefing_audio_url": None,
         "sticker_url": None,
     }
     with _lock:
+        if original_audio_bytes:
+            _original_audio[note_id] = (original_audio_bytes, original_mime)
+            entry["original_audio_url"] = f"/api/original/{note_id}"
         if reply_audio_bytes:
             _audio_replies[note_id] = (reply_audio_bytes, reply_mime)
             entry["reply_audio_url"] = f"/api/audio/{note_id}"
@@ -106,6 +113,7 @@ def add_note(
         if len(_notes) > MAX_NOTES:
             removed = _notes.pop()
             rid = removed["id"]
+            _original_audio.pop(rid, None)
             _audio_replies.pop(rid, None)
             _audio_briefings.pop(rid, None)
             _stickers.pop(rid, None)
@@ -137,6 +145,11 @@ def set_sticker(note_id: str, img_bytes: bytes, mime_type: str = "image/png") ->
                 note["sticker_url"] = f"/api/sticker/{note_id}?v={uuid.uuid4().hex[:6]}"
                 return note
     return None
+
+
+def get_original_audio(note_id: str) -> Optional[tuple[bytes, str]]:
+    with _lock:
+        return _original_audio.get(note_id)
 
 
 def get_audio_reply(note_id: str) -> Optional[tuple[bytes, str]]:

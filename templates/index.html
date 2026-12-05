@@ -260,6 +260,22 @@
     .rec-btn.recording {
       background: var(--red);
     }
+    .cancel-btn {
+      display: none;
+      background: transparent;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .cancel-btn.show { display: inline-flex; align-items: center; }
+    .cancel-btn:hover { background: var(--red-soft); color: #fff; }
     .rec-dot {
       width: 8px; height: 8px; border-radius: 50%;
       background: #fff;
@@ -413,23 +429,44 @@
     .chip-tg { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
     .chip-urgent { background: var(--red-soft); color: #fda4af; }
 
-    /* Minimalist Yap Meter Pill */
-    .yap-pill {
+    /* Refined Radial Yap-o-Meter Ring */
+    .yap-radial {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
-      gap: 9px;
+      justify-content: center;
+    }
+    .yap-radial svg {
+      width: 60px;
+      height: 60px;
+      transform: rotate(-90deg);
+    }
+    .yap-ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 5;
+    }
+    .yap-ring-arc {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.6s ease;
+    }
+    .yap-ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       font-family: var(--mono);
-      font-size: 12px;
-      color: var(--muted);
+      line-height: 1;
     }
-    .yap-track {
-      width: 64px;
-      height: 5px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      overflow: hidden;
-    }
-    .yap-fill { height: 100%; border-radius: 999px; }
+    .yap-ring-num { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .yap-ring-sub { font-size: 8.5px; color: var(--dim); margin-top: 2px; letter-spacing: 0.06em; }
 
     .safety-banner {
       background: var(--red-soft);
@@ -459,38 +496,48 @@
       line-height: 1.45;
     }
 
-    /* Compact Inline 5-Second Speed Briefing Strip */
-    .briefing-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
+    /* Side-by-Side Original Audio vs. 5s Speed Briefing */
+    .audio-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 600px) { .audio-compare { grid-template-columns: 1fr; } }
+    .audio-tile {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 10px 14px;
-      margin-bottom: 14px;
+      padding: 10px 13px;
     }
-    .briefing-meta {
+    .audio-tile.briefing {
+      border-color: rgba(45, 212, 191, 0.28);
+    }
+    .audio-tile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       font-size: 12px;
       font-weight: 600;
       color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
+      margin-bottom: 7px;
     }
     .saved-tag {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--mint);
       background: var(--mint-soft);
       padding: 2px 7px;
       border-radius: 999px;
     }
-    .briefing-row audio {
-      flex: 1;
-      min-width: 190px;
+    .dur-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .audio-tile audio {
+      width: 100%;
       height: 32px;
       color-scheme: dark;
     }
@@ -825,6 +872,7 @@
             <span class="rec-dot"></span>
             <span id="recLabel">Record</span>
           </button>
+          <button id="cancelRecBtn" class="cancel-btn" onclick="cancelRecording()">Cancel</button>
           <div class="wave-wrap">
             <canvas id="waveCanvas"></canvas>
           </div>
@@ -886,10 +934,12 @@
     let currentMode = 'auto';
     let mediaRecorder = null;
     let recordedChunks = [];
+    let recordCancelled = false;
     let recordTimer = null;
     let recordStart = 0;
     let lastFeedSig = '';
     let personasMeta = {};
+    let autoPlayNoteId = null;
     // Track which drawer tab is open per note card so 3s polling never collapses what the user is inspecting
     const openDrawers = {};
 
@@ -996,18 +1046,40 @@
     }
     function closeQrModal() { document.getElementById('qrModal').classList.remove('open'); }
 
+    function resetRecordingUI() {
+      const btn = document.getElementById('recordBtn');
+      const lbl = document.getElementById('recLabel');
+      const bar = document.getElementById('captureBar');
+      const cancelBtn = document.getElementById('cancelRecBtn');
+      isRecording = false;
+      clearInterval(recordTimer);
+      btn.classList.remove('recording');
+      bar.classList.remove('recording');
+      cancelBtn.classList.remove('show');
+      lbl.textContent = 'Record';
+    }
+
+    function cancelRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        recordCancelled = true;
+        recordedChunks = [];
+        mediaRecorder.stop();
+        resetRecordingUI();
+        setToast('Recording cancelled.', false, false);
+        setTimeout(() => setToast(''), 1600);
+      }
+    }
+
     async function toggleRecording() {
       const btn = document.getElementById('recordBtn');
       const lbl = document.getElementById('recLabel');
       const bar = document.getElementById('captureBar');
+      const cancelBtn = document.getElementById('cancelRecBtn');
 
       if (mediaRecorder && mediaRecorder.state === 'recording') {
+        recordCancelled = false;
         mediaRecorder.stop();
-        isRecording = false;
-        clearInterval(recordTimer);
-        btn.classList.remove('recording');
-        bar.classList.remove('recording');
-        lbl.textContent = 'Record';
+        resetRecordingUI();
         return;
       }
 
@@ -1020,6 +1092,7 @@
         src.connect(analyser);
         dataArray = new Uint8Array(analyser.frequencyBinCount);
         isRecording = true;
+        recordCancelled = false;
 
         recordedChunks = [];
         const mt = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -1030,6 +1103,7 @@
         mediaRecorder.onstop = async () => {
           stream.getTracks().forEach(t => t.stop());
           if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+          if (recordCancelled || !recordedChunks.length) return;
           const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
           await uploadAudioBlob(blob, 'recording.webm');
         };
@@ -1037,6 +1111,7 @@
         recordStart = Date.now();
         btn.classList.add('recording');
         bar.classList.add('recording');
+        cancelBtn.classList.add('show');
         lbl.textContent = 'Stop · 0s';
         recordTimer = setInterval(() => {
           const s = Math.floor((Date.now() - recordStart) / 1000);
@@ -1088,21 +1163,30 @@
       }
     }
 
-    async function generateReply(noteId, personaKey, sendToTelegram) {
+    async function generateReply(noteId, personaKey, sendToTelegram, rewriteInPersona = false) {
       const input = document.getElementById(`reply-text-${noteId}`);
       const text = input ? input.value.trim() : '';
-      if (!text) return;
+      if (!rewriteInPersona && !text) return;
       openDrawers[noteId] = 'reply';
-      setToast('Generating voice reply with Gemini 3.8 Flash TTS...');
+      const pName = personasMeta[personaKey]?.label || personaKey;
+      setToast(rewriteInPersona
+        ? `Rewriting reply in ${pName} style & voicing with Gemini 3.8 TTS...`
+        : 'Generating voice reply with Gemini 3.8 Flash TTS...');
       try {
         const res = await fetch(`/api/reply/${noteId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, persona: personaKey, send_to_telegram: sendToTelegram })
+          body: JSON.stringify({
+            text,
+            persona: personaKey,
+            rewrite: rewriteInPersona,
+            send_to_telegram: sendToTelegram
+          })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'TTS failed');
         setToast('');
+        autoPlayNoteId = noteId;
         await refreshFeed(true);
       } catch (err) {
         setToast('TTS error: ' + err.message, true, false);
@@ -1175,12 +1259,16 @@
       }
 
       const personaEntries = Object.entries(personasMeta);
+      const radius = 24;
+      const circ = 2 * Math.PI * radius;
 
       container.innerHTML = notes.map(n => {
         const a = n.analysis || {};
         const isCrit = a.urgency === 'critical_safety';
         const isAhMa = a.mode_detected === 'family_ah_ma';
         const yap = Math.min(100, Math.max(0, Number(a.yap_score || 0)));
+        const ringOffset = circ * (1 - yap / 100);
+        const ringColor = yapBarColor(yap);
         const activeTab = openDrawers[n.id] || null;
 
         const spans = a.transcript_spans || [];
@@ -1196,13 +1284,26 @@
             🚨 Urgent Safety Alert — ${esc(a.safety_alert || 'Possible emergency detected. Call immediately or dial 995 if serious.')}
           </div>` : '';
 
-        const briefingHtml = n.briefing_audio_url ? `
-          <div class="briefing-row">
-            <div class="briefing-meta">
-              <span>⚡ 5s Briefing</span>
-              <span class="saved-tag">${n.original_duration_s}s → ${n.briefing_duration_s}s</span>
-            </div>
-            <audio controls src="${esc(n.briefing_audio_url)}"></audio>
+        const hasOrig = Boolean(n.original_audio_url);
+        const hasBrief = Boolean(n.briefing_audio_url);
+        const audioCompareHtml = (hasOrig || hasBrief) ? `
+          <div class="audio-compare" style="${(hasOrig && hasBrief) ? '' : 'grid-template-columns:1fr;'}">
+            ${hasOrig ? `
+              <div class="audio-tile">
+                <div class="audio-tile-head">
+                  <span>🎧 Original Audio</span>
+                  <span class="dur-tag">${n.original_duration_s}s</span>
+                </div>
+                <audio controls preload="none" src="${esc(n.original_audio_url)}"></audio>
+              </div>` : ''}
+            ${hasBrief ? `
+              <div class="audio-tile briefing">
+                <div class="audio-tile-head">
+                  <span>⚡ 5s Briefing</span>
+                  <span class="saved-tag">${n.briefing_duration_s}s · -${n.seconds_saved}s</span>
+                </div>
+                <audio controls src="${esc(n.briefing_audio_url)}"></audio>
+              </div>` : ''}
           </div>` : '';
 
         const tasksHtml = (a.tasks && a.tasks.length) ? `
@@ -1222,12 +1323,12 @@
           <div class="nudge-pill">💛 <strong>Family nudge:</strong> ${esc(a.family_call_nudge)}</div>` : '';
 
         const personaBtns = personaEntries.map(([pk, pv]) => `
-          <button class="persona-btn ${n.reply_persona === pk ? 'active' : ''}" onclick="generateReply('${n.id}', '${pk}', false)">
+          <button class="persona-btn ${n.reply_persona === pk ? 'active' : ''}" onclick="generateReply('${n.id}', '${pk}', false, true)">
             ${esc(pv.label)}
           </button>`).join('');
 
         const tgVoiceBtn = n.chat_id
-          ? `<button class="btn-accent" onclick="generateReply('${n.id}', '${esc(n.reply_persona)}', true)">Send Voice to Telegram</button>`
+          ? `<button class="btn-accent" onclick="generateReply('${n.id}', '${esc(n.reply_persona)}', true, false)">Send Voice to Telegram</button>`
           : '';
         const tgStickerBtn = n.chat_id
           ? `<button class="btn-subtle" onclick="printSticker('${n.id}', true, this)">Send Badge to Telegram</button>`
@@ -1283,9 +1384,19 @@
                 <span class="chip">${esc(a.language_detected || 'Audio')}</span>
                 ${isCrit ? '<span class="chip chip-urgent">Urgent</span>' : ''}
               </div>
-              <div class="yap-pill">
-                <div class="yap-track"><div class="yap-fill" style="width:${yap}%; background:${yapBarColor(yap)};"></div></div>
-                <span>${yap}% yap</span>
+              <div class="yap-radial" title="Yap Score: ${yap}%">
+                <svg viewBox="0 0 60 60">
+                  <circle class="yap-ring-bg" cx="30" cy="30" r="${radius}"></circle>
+                  <circle class="yap-ring-arc" cx="30" cy="30" r="${radius}"
+                    stroke="${ringColor}"
+                    style="filter:drop-shadow(0 0 5px ${ringColor}66);"
+                    stroke-dasharray="${circ.toFixed(1)}"
+                    stroke-dashoffset="${ringOffset.toFixed(1)}"></circle>
+                </svg>
+                <div class="yap-ring-label">
+                  <span class="yap-ring-num">${yap}%</span>
+                  <span class="yap-ring-sub">YAP</span>
+                </div>
               </div>
             </div>
 
@@ -1294,7 +1405,7 @@
             <div class="tldr">${esc(a.tldr)}</div>
             ${a.yap_verdict ? `<div class="verdict">“${esc(a.yap_verdict)}”</div>` : ''}
 
-            ${briefingHtml}
+            ${audioCompareHtml}
             ${tasksHtml}
             ${nudgeHtml}
 
@@ -1310,13 +1421,14 @@
             </div>
 
             <div id="dpanel-${n.id}-reply" class="drawer-panel ${activeTab === 'reply' ? 'open' : ''}">
+              <div style="font-size:11.5px; color:var(--dim); margin-bottom:8px;">Pick a persona to rewrite &amp; re-voice in character, or edit text below</div>
               <div class="persona-pills">${personaBtns}</div>
               <input id="reply-text-${n.id}" class="text-input" value="${esc(a.suggested_reply_text || '')}" />
               <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                <button class="btn-subtle" onclick="generateReply('${n.id}', '${esc(n.reply_persona)}', false)">Regenerate Voice</button>
+                <button class="btn-subtle" onclick="generateReply('${n.id}', '${esc(n.reply_persona)}', false, false)">Regenerate Voice</button>
                 ${tgVoiceBtn}
               </div>
-              ${n.reply_audio_url ? `<audio controls src="${esc(n.reply_audio_url)}"></audio>` : ''}
+              ${n.reply_audio_url ? `<audio id="reply-audio-${n.id}" controls src="${esc(n.reply_audio_url)}"></audio>` : ''}
             </div>
 
             <div id="dpanel-${n.id}-telemetry" class="drawer-panel ${activeTab === 'telemetry' ? 'open' : ''}">
@@ -1326,6 +1438,12 @@
           </article>
         `;
       }).join('');
+
+      if (autoPlayNoteId) {
+        const audioEl = document.getElementById(`reply-audio-${autoPlayNoteId}`);
+        autoPlayNoteId = null;
+        if (audioEl) audioEl.play().catch(() => {});
+      }
     }
 
     async function refreshFeed(force = false) {
@@ -1347,7 +1465,7 @@
         renderLeaderboard(data.leaderboard || []);
 
         const sig = JSON.stringify((data.notes || []).map(x => [
-          x.id, x.reply_audio_url, x.briefing_audio_url, x.sticker_url, x.reply_persona
+          x.id, x.original_audio_url, x.reply_audio_url, x.briefing_audio_url, x.sticker_url, x.reply_persona, x.analysis?.suggested_reply_text
         ]));
         if (force || sig !== lastFeedSig) {
           lastFeedSig = sig;

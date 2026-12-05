@@ -17,9 +17,11 @@ from services.gemini_audio import (  # noqa: E402
     REPLY_PERSONAS,
     TTS_MODEL,
     analyze_voice_note,
+    convert_to_browser_wav,
     estimate_audio_duration,
     generate_yapper_sticker,
     normalize_mime_type,
+    rewrite_reply_for_persona,
     synthesize_voice_reply,
 )
 from services.store import (  # noqa: E402
@@ -30,6 +32,7 @@ from services.store import (  # noqa: E402
     get_audio_reply,
     get_cached_sample,
     get_note,
+    get_original_audio,
     get_sticker,
     list_notes,
     set_reply_audio,
@@ -54,8 +57,9 @@ EVAL_AUDIO_DIR = BASE_DIR / "eval_audio_cache"
 
 
 class ReplyRequest(BaseModel):
-    text: str
+    text: Optional[str] = None
     persona: Optional[str] = None
+    rewrite: bool = False
     send_to_telegram: bool = False
 
 
@@ -109,6 +113,7 @@ def _synthesize_outputs_for_analysis(analysis: Dict[str, Any]) -> tuple[Optional
 
 
 @app.get("/healthz")
+@app.get("/api/health")
 def healthz() -> Dict[str, Any]:
     return {
         "status": "ok",
@@ -210,6 +215,14 @@ def api_feed() -> Dict[str, Any]:
     }
 
 
+@app.get("/api/original/{note_id}")
+def api_original(note_id: str) -> Response:
+    audio = get_original_audio(note_id)
+    if not audio:
+        raise HTTPException(status_code=404, detail="Original audio not found")
+    return Response(content=audio[0], media_type=audio[1])
+
+
 @app.get("/api/audio/{note_id}")
 def api_audio(note_id: str) -> Response:
     audio = get_audio_reply(note_id)
@@ -256,10 +269,13 @@ async def api_analyze(
         reply_bytes, reply_mime, persona, brief_bytes, brief_mime, brief_dur = (
             _synthesize_outputs_for_analysis(analysis) if auto_tts else (None, "audio/wav", "warm_grandchild", None, "audio/wav", 4.0)
         )
+        orig_play_bytes, orig_play_mime = convert_to_browser_wav(audio_bytes, mime_type)
         return add_note(
             source="web",
             sender=sender,
             analysis=analysis,
+            original_audio_bytes=orig_play_bytes,
+            original_mime=orig_play_mime,
             reply_audio_bytes=reply_bytes,
             reply_mime=reply_mime,
             reply_persona=persona,
@@ -300,6 +316,8 @@ async def api_demo(sample_id: str) -> Dict[str, Any]:
             source="demo",
             sender=demo["sender"],
             analysis=analysis,
+            original_audio_bytes=audio_bytes,
+            original_mime=mime_type,
             reply_audio_bytes=reply_bytes,
             reply_mime=reply_mime,
             reply_persona=persona,
@@ -319,19 +337,24 @@ async def api_reply(note_id: str, req: ReplyRequest) -> Dict[str, Any]:
     try:
         persona_key = req.persona if req.persona in REPLY_PERSONAS else note.get("reply_persona", "warm_grandchild")
         p_cfg = REPLY_PERSONAS[persona_key]
+        if req.rewrite:
+            reply_text = rewrite_reply_for_persona(note["sender"], note["analysis"], persona_key)
+        else:
+            reply_text = (req.text or "").strip() or note["analysis"].get("suggested_reply_text") or "Got your voice note!"
+
         wav_bytes, mime_type = synthesize_voice_reply(
-            text=req.text,
+            text=reply_text,
             style=p_cfg["style"],
             voice=p_cfg["voice"],
         )
-        note["analysis"]["suggested_reply_text"] = req.text
+        note["analysis"]["suggested_reply_text"] = reply_text
         updated = set_reply_audio(note_id, wav_bytes, mime_type, persona=persona_key)
 
         if req.send_to_telegram and note.get("chat_id") and get_bot_token():
             await send_voice_reply(
                 chat_id=note["chat_id"],
                 wav_bytes=wav_bytes,
-                caption=f"🎙️ [{p_cfg['short']}] {req.text}",
+                caption=f"🎙️ [{p_cfg['short']}] {reply_text}",
             )
         return updated or note
     except Exception as e:
@@ -483,11 +506,14 @@ async def telegram_webhook(request: Request) -> Dict[str, Any]:
             sender_name=sender_name,
         )
         reply_bytes, reply_mime, persona, brief_bytes, brief_mime, brief_dur = _synthesize_outputs_for_analysis(analysis)
+        orig_play_bytes, orig_play_mime = convert_to_browser_wav(audio_bytes, mime_type)
         note = add_note(
             source="telegram",
             sender=sender_name,
             analysis=analysis,
             chat_id=chat_id,
+            original_audio_bytes=orig_play_bytes,
+            original_mime=orig_play_mime,
             reply_audio_bytes=reply_bytes,
             reply_mime=reply_mime,
             reply_persona=persona,
