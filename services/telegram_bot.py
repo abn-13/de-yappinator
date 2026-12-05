@@ -78,6 +78,23 @@ async def send_voice_reply(
         return resp.json()
 
 
+async def send_photo(
+    chat_id: int,
+    img_bytes: bytes,
+    caption: Optional[str] = None,
+    mime_type: str = "image/png",
+) -> Dict[str, Any]:
+    """Send a Nano Banana 2.1 trophy badge sticker to Telegram."""
+    data: Dict[str, Any] = {"chat_id": str(chat_id)}
+    if caption:
+        data["caption"] = caption[:1000]
+    files = {"photo": ("yapper_badge.png", img_bytes, mime_type)}
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        resp = await client.post(_api_url("sendPhoto"), data=data, files=files)
+        resp.raise_for_status()
+        return resp.json()
+
+
 async def answer_callback_query(callback_query_id: str, text: str = "Done!") -> None:
     async with httpx.AsyncClient(timeout=10.0) as client:
         await client.post(
@@ -108,7 +125,8 @@ def format_telegram_card(sender: str, analysis: Dict[str, Any]) -> str:
         lines.append(f"👵 <b>Family Voice Note — {e(sender)}</b> ({e(analysis.get('language_detected', ''))})")
     else:
         yap = analysis.get("yap_score", 0)
-        lines.append(f"🎤 <b>De-Yapped — {e(sender)}</b> • <b>{yap}% Yap</b>")
+        award = analysis.get("sticker_title") or "DE-YAPPED"
+        lines.append(f"🎛️ <b>{e(award)} — {e(sender)}</b> • <b>{yap}% Yap</b>")
 
     lines.append(f"<b>TL;DR:</b> {e(analysis.get('tldr', ''))}")
 

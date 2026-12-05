@@ -1,8 +1,10 @@
 import base64
+import io
 import os
 import shutil
 import subprocess
 import tempfile
+import wave
 from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import quote_plus
 
@@ -12,6 +14,34 @@ from pydantic import BaseModel, Field
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
 TTS_MODEL = os.environ.get("TTS_MODEL", "gemini-3.8-flash-tts")
 DECISIONS_MODEL = os.environ.get("DECISIONS_MODEL", "gemini-decision-1")
+IMAGE_MODEL = os.environ.get("IMAGE_MODEL", "gemini-nano-banana-2.1")
+
+REPLY_PERSONAS: Dict[str, Dict[str, str]] = {
+    "warm_grandchild": {
+        "label": "👵 Warm Grandchild",
+        "short": "GRANDCHILD",
+        "voice": "Kore",
+        "style": "warm, loving, reassuring Singaporean grandchild speaking gently and naturally",
+    },
+    "savage_roast": {
+        "label": "🔥 Savage Roast Host",
+        "short": "ROAST HOST",
+        "voice": "Puck",
+        "style": "witty, playful, deadpan comedy roast host teasing a rambling friend with brisk comedic timing",
+    },
+    "radio_1980s": {
+        "label": "📻 1980s Radio Anchor",
+        "short": "80S RADIO",
+        "voice": "Charon",
+        "style": "energetic vintage 1980s FM radio DJ announcer with crisp, punchy, dramatic broadcast delivery",
+    },
+    "corporate_polite": {
+        "label": "💼 Ultra-Polite Corporate",
+        "short": "CORPORATE",
+        "voice": "Aoede",
+        "style": "hyper-polished, calm, subtly hilarious overly polite corporate executive assistant",
+    },
+}
 
 
 class TaskItem(BaseModel):
@@ -21,6 +51,17 @@ class TaskItem(BaseModel):
     calendar_hint: Optional[str] = Field(
         default=None,
         description="Optional short description for a calendar event.",
+    )
+
+
+class TranscriptSpan(BaseModel):
+    text: str = Field(description="Contiguous segment of the spoken transcript.")
+    kind: Literal["fluff", "signal", "urgent"] = Field(
+        description=(
+            "'fluff' for rambling, filler, greetings, apologies, or off-topic tangents; "
+            "'signal' for core facts, dates, tasks, or real requests; "
+            "'urgent' ONLY for critical safety/medical emergency words (e.g. fell, chest pain, dizzy, lost)."
+        )
     )
 
 
@@ -38,8 +79,21 @@ class VoiceAnalysis(BaseModel):
     transcript: str = Field(
         description="Faithful transcript of the audio, preserving Singlish particles (lah, leh, lor, sia) or Mandarin/Malay words naturally."
     )
+    transcript_spans: List[TranscriptSpan] = Field(
+        default_factory=list,
+        description=(
+            "Break the full transcript into 3 to 10 sequential spans that reconstruct the transcript, "
+            "tagging each span as 'fluff', 'signal', or 'urgent' so the UI can visually strike out fluff and highlight signal."
+        ),
+    )
     tldr: str = Field(
         description="One ultra-crisp sentence capturing only the real point of the voice note."
+    )
+    briefing_script: str = Field(
+        description=(
+            "An ultra-fast 5-second spoken audio summary (max 14 words) that compresses the entire voice note "
+            "into one punchy spoken line, e.g. 'Alex wants the pitch deck by 3pm and Room 4B booked at 2:30.'"
+        )
     )
     yap_score: int = Field(
         ge=0,
@@ -50,6 +104,12 @@ class VoiceAnalysis(BaseModel):
         description=(
             "In 'yapper' mode: a short, playful, witty 1-line roast or verdict on their yapping. "
             "In 'family_ah_ma' mode: a warm, respectful 1-line summary of how she/they sounded."
+        )
+    )
+    sticker_title: str = Field(
+        description=(
+            "A punchy 2-to-4 word uppercase award title for their printed receipt & Nano Banana trophy badge, "
+            "e.g. 'CERTIFIED KOPITIAM YAPPER', 'PURE SIGNAL PRO', 'AH MA PRIORITY ALERT', 'WARM FAMILY CHECK-IN'."
         )
     )
     urgency: Literal["normal", "high", "critical_safety"] = Field(
@@ -103,6 +163,42 @@ def _get_api_key() -> str:
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
     return key
+
+
+def estimate_audio_duration(audio_bytes: bytes, mime_type: str = "audio/wav") -> float:
+    """Measure exact audio duration in seconds via wave header or ffprobe."""
+    if mime_type == "audio/wav":
+        try:
+            with wave.open(io.BytesIO(audio_bytes), "rb") as w:
+                frames = w.getnframes()
+                rate = w.getframerate()
+                if rate > 0:
+                    return round(frames / float(rate), 1)
+        except Exception:
+            pass
+    if shutil.which("ffprobe"):
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".audio", delete=True) as tmp:
+                tmp.write(audio_bytes)
+                tmp.flush()
+                out = subprocess.check_output(
+                    [
+                        "ffprobe",
+                        "-v",
+                        "error",
+                        "-show_entries",
+                        "format=duration",
+                        "-of",
+                        "default=noprint_wrappers=1:nokey=1",
+                        tmp.name,
+                    ],
+                    stderr=subprocess.DEVNULL,
+                )
+                return round(float(out.decode().strip()), 1)
+        except Exception:
+            pass
+    # Conservative byte-rate fallback
+    return round(max(3.0, len(audio_bytes) / 16000.0), 1)
 
 
 def normalize_mime_type(mime_type: Optional[str], filename: str = "") -> str:
@@ -208,7 +304,7 @@ def build_calendar_url(task: TaskItem) -> str:
 
 
 def probe_decisions_api(audio_bytes: bytes, mime_type: str) -> Optional[Dict[str, Any]]:
-    """Optional calibrated yes/no check via Gemini Decisions API (v1beta)."""
+    """Calibrated yes/no check via Gemini Decisions API (gemini-decision-1, v1beta)."""
     if os.environ.get("ENABLE_DECISIONS_API", "true").lower() not in {"1", "true", "yes"}:
         return None
     try:
@@ -259,6 +355,7 @@ def analyze_voice_note(
     """Analyze a voice note using Gemini 4 Hydrogen native audio + structured JSON."""
     clean_mime = normalize_mime_type(mime_type)
     audio_bytes, clean_mime = convert_to_wav_if_needed(audio_bytes, clean_mime)
+    orig_duration = estimate_audio_duration(audio_bytes, clean_mime)
 
     mode_instruction = ""
     if mode_override == "family_ah_ma":
@@ -272,18 +369,21 @@ def analyze_voice_note(
         )
 
     prompt = (
-        f"You are De-Yappinator, a Singapore-aware AI voice note assistant built with Gemini 4.\n"
+        f"You are De-Yappinator, a Singapore-aware AI voice note intelligence console built with Gemini 4.\n"
         f"Listen carefully to BOTH the words and vocal tone of this voice note from '{sender_name}'.\n"
         f"It may be in English, Singlish, Mandarin, Malay, or a natural mix.\n"
         f"{mode_instruction}\n\n"
         "Rules:\n"
-        "1. Be accurate on Singlish/Singapore context (e.g. polyclinic, Panadol, kopitiam, MRT, 995).\n"
-        "2. Set urgency='critical_safety' ONLY for real safety emergencies (fall, chest pain, severe dizziness, lost, fire). "
+        "1. Be accurate on Singlish/Singapore context (e.g. polyclinic, Panadol, kopitiam, MRT, 995, lah/leh/lor/sia).\n"
+        "2. Populate transcript_spans by splitting the transcript sequentially into 'fluff' (rambling, tangents, filler), "
+        "'signal' (the real core point/dates/tasks), and 'urgent' (only real safety emergencies).\n"
+        "3. Write briefing_script as a crisp 5-second spoken briefing (max 14 words) that summarizes the entire note fast.\n"
+        "4. Set urgency='critical_safety' ONLY for real safety emergencies (fall, chest pain, severe dizziness, lost, fire). "
         "NEVER give medical advice or diagnose; tell family to call now or call 995 if serious.\n"
-        "3. In 'family_ah_ma' mode, if the speaker sounds quiet/low/lonely, populate family_call_nudge for the family ONLY. "
+        "5. In 'family_ah_ma' mode, if the speaker sounds quiet/low/lonely, populate family_call_nudge for the family ONLY. "
         "NEVER offer therapy or mental health counseling.\n"
-        "4. Extract concrete tasks/errands/appointments with owner and due_date whenever mentioned.\n"
-        "5. Keep suggested_reply_text concise (1-2 sentences) and warm so it sounds natural when spoken via TTS."
+        "6. Extract concrete tasks/errands/appointments with owner and due_date whenever mentioned.\n"
+        "7. Keep suggested_reply_text concise (1-2 sentences) and warm so it sounds natural when spoken via TTS."
     )
 
     client = genai.Client(api_key=_get_api_key())
@@ -312,11 +412,12 @@ def analyze_voice_note(
     for idx, task in enumerate(parsed.tasks):
         data["tasks"][idx]["calendar_url"] = build_calendar_url(task)
 
-    # Optional calibrated Decisions API check (auto-falls back to None if unavailable)
+    # Calibrated Decisions API check
     decisions = probe_decisions_api(audio_bytes, clean_mime)
     if decisions:
         data["decisions_api"] = decisions
 
+    data["original_duration_s"] = orig_duration
     data["model_used"] = GEMINI_MODEL
     return data
 
@@ -326,7 +427,7 @@ def synthesize_voice_reply(
     style: str = "warm, friendly, natural conversational tone",
     voice: str = "Kore",
 ) -> tuple[bytes, str]:
-    """Generate a natural spoken voice reply using Gemini 3.8 Flash TTS."""
+    """Generate expressive spoken audio using Gemini 3.8 Flash TTS."""
     client = genai.Client(api_key=_get_api_key(), http_options={"api_version": "v1beta"})
     interaction = client.interactions.create(
         model=TTS_MODEL,
@@ -362,3 +463,50 @@ def synthesize_voice_reply(
     wav_bytes = base64.b64decode(interaction.output_audio.data)
     mime_type = getattr(interaction.output_audio, "mime_type", None) or "audio/wav"
     return wav_bytes, mime_type
+
+
+def generate_yapper_sticker(
+    sender: str,
+    mode: str,
+    yap_score: int,
+    sticker_title: str,
+    tldr: str,
+) -> tuple[bytes, str]:
+    """Generate a custom die-cut trophy badge sticker using Gemini Nano Banana 2.1."""
+    client = genai.Client(api_key=_get_api_key())
+    if mode == "family_ah_ma":
+        theme_desc = (
+            "a heartwarming retro Singaporean family care enamel pin badge with a cute golden kettle/heart "
+            "and soundwave icon in warm cream, emerald green, and signal orange"
+        )
+    elif yap_score >= 65:
+        theme_desc = (
+            "a hilarious Teenage-Engineering-style retro risograph die-cut trophy sticker showing an overheating "
+            "vintage cassette megaphone shooting colorful soundwaves and kopi cups, in warm cream, matte black, and bright signal orange"
+        )
+    else:
+        theme_desc = (
+            "a sleek Teenage-Engineering-style retro industrial design die-cut badge showing a precision analog VU needle "
+            "and sparkling audio crystal in warm cream, cobalt blue, and signal orange"
+        )
+
+    prompt = (
+        f"Design {theme_desc}. "
+        f"Minimal bold Swiss geometric graphic style, thick crisp white die-cut sticker border on a warm stone-cream (#F4F1EA) background, "
+        f"clean flat vector print texture, include ONLY the crisp bold graphic label '{sticker_title}' and '{yap_score}%' integrated cleanly into the badge design. "
+        f"No paragraphs, no tiny unreadable text, centered square composition."
+    )
+
+    interaction = client.interactions.create(
+        model=IMAGE_MODEL,
+        input=prompt,
+        response_format={"type": "image"},
+        store=False,
+    )
+
+    if not interaction.output_image or not interaction.output_image.data:
+        raise RuntimeError("Nano Banana 2.1 did not return image output.")
+
+    img_bytes = base64.b64decode(interaction.output_image.data)
+    mime_type = getattr(interaction.output_image, "mime_type", None) or "image/png"
+    return img_bytes, mime_type

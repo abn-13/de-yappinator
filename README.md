@@ -5,27 +5,31 @@
 
 Built from scratch at **JustBuildLah with Gemini 4 for Everyone (Google Singapore, Technical Developers Track)**.
 
-## Architecture
+## Architecture (4-Model Gemini Pipeline)
 
 ```mermaid
 flowchart LR
-    U1["🌐 Web App (Mic / Upload / QR Demo)"] --> API["⚡ FastAPI on Google Cloud Run"]
+    U1["🎛️ OP-4 Web Console (Mic / Upload / QR Demo)"] --> API["⚡ FastAPI on Google Cloud Run"]
     U2["✈️ Telegram Group Bot (Voice Notes)"] --> API
-    API --> G4["🧠 Gemini 4 Hydrogen\nNative Audio → Structured JSON\n(TL;DR, Yap Score, Tasks, Urgency, Tone)"]
-    API -.-> DEC["🎯 Gemini Decisions API\n(Optional Calibrated Safety/Tone Check)"]
-    G4 --> TTS["🎙️ Gemini 3.8 Flash TTS\nWarm Voice Reply (WAV / OGG Opus)"]
+    API --> G4["🧠 1. Gemini 4 Hydrogen\nNative Audio → Structured JSON\n(TL;DR, Fluff/Signal X-Ray, Yap Score, Tasks, Urgency)"]
+    API --> DEC["🎯 2. Gemini Decisions 1\nCalibrated P(Urgent) & P(Lonely) on Raw Audio"]
+    G4 --> TTS["🎙️ 3. Gemini 3.8 Flash TTS\n5s Speed-Briefing + 4 Voice Reply Personas"]
+    G4 --> NB["🍌 4. Gemini Nano Banana 2.1\nCustom Die-Cut Yapper / Family Trophy Badges"]
     TTS --> U1
     TTS --> U2
+    NB --> U1
+    NB --> U2
     G4 --> CAL["📅 1-Tap Google Calendar Links"]
 ```
 
 ## Key Features
 
-- **Dual-Mode Smart Routing (`Auto-Detect`, `Yapper Mode`, `Family / Ah Ma Mode`)**
-  - **Yapper Mode:** Scores your friend's or coworker's ramble on a 0–100% **Yap-o-Meter**, delivers a witty verdict, extracts tasks with **1-tap Google Calendar links**, and drafts a concise reply.
-  - **Family / Ah Ma Mode:** Listens to English, Singlish, Mandarin, and Malay voice notes; fires **🚨 Critical Safety Alerts** (e.g., falls, chest pain, getting lost — no medical advice, directs family to call now / 995); extracts clinic/errand tasks; sends a **private family-only call nudge** if Ah Ma sounds quiet/lonely; and generates a **warm Gemini 3.8 TTS voice reply** back to her.
-- **Live Shared Feed (Web + Telegram):** Voice notes from either the browser mic or Telegram group appear in real time on the Cloud Run web UI, complete with a **QR Code modal** for live audience demos.
-- **Multilingual Evaluation (`eval.py`):** 12-clip test suite across English, Singlish, Mandarin, and Malay measuring urgent recall, false alarms, task extraction, and family call nudges.
+- **Teenage Engineering OP-4 Tactile Audio Console UI:** Recessed OLED oscilloscope waveform, color-coded rotary session counters (including **Seconds of Life Reclaimed**), analog backlit VU needle meters, and serrated thermal paper receipts.
+- **Live Fluff vs. Signal X-Ray Transcript:** Visually strikes out rambling fluff and highlights real tasks and urgent safety cues.
+- **5-Second De-Yapped Speed Briefing + Time Reclaimed:** Compresses long voice notes into a punchy 5-second audio briefing via **Gemini 3.8 Flash TTS** and tracks exact seconds saved.
+- **4-Persona Gemini 3.8 TTS Reply Deck:** Switch voice reply styles on the fly (`Warm Grandchild`, `Savage Roast Host`, `1980s Radio Anchor`, `Ultra-Polite Corporate`) and send native OGG/Opus voice bubbles straight back to Telegram.
+- **Nano Banana 2.1 Custom Trophy Badges:** Generates custom die-cut Yapper / Family care stickers right onto the thermal receipt or straight into your Telegram group.
+- **Playable Lab Evals Tab:** Judges can listen directly to all 12 Singlish, Mandarin, Malay, and English evaluation clips alongside calibrated `gemini-decision-1` scores.
 
 ## Quick Local Setup
 
