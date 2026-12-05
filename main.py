@@ -61,15 +61,17 @@ _completed_callbacks: set[str] = set()
 
 
 def _tg_keyboard(note_id: str) -> Dict[str, Any]:
-    tts_key = f"tts:{note_id}"
-    stk_key = f"sticker:{note_id}"
-    if tts_key in _inflight_callbacks:
-        tts_lbl = "⏳ Generating Voice Reply..."
-    elif tts_key in _completed_callbacks:
-        tts_lbl = "✅ Voice Reply Sent (Tap to Resend)"
-    else:
-        tts_lbl = "🎙️ Send Warm Voice Reply (3.8 TTS)"
+    def _p_btn(persona_key: str, idle_label: str) -> Dict[str, str]:
+        cb = f"tts:{note_id}:{persona_key}"
+        if cb in _inflight_callbacks:
+            lbl = f"⏳ {idle_label}..."
+        elif cb in _completed_callbacks:
+            lbl = f"✅ {idle_label}"
+        else:
+            lbl = idle_label
+        return {"text": lbl, "callback_data": cb}
 
+    stk_key = f"sticker:{note_id}"
     if stk_key in _inflight_callbacks:
         stk_lbl = "⏳ Printing Nano Banana Badge..."
     elif stk_key in _completed_callbacks:
@@ -79,7 +81,8 @@ def _tg_keyboard(note_id: str) -> Dict[str, Any]:
 
     return {
         "inline_keyboard": [
-            [{"text": tts_lbl, "callback_data": tts_key}],
+            [_p_btn("warm_grandchild", "👵 Warm Reply"), _p_btn("savage_roast", "🔥 Roast Reply")],
+            [_p_btn("radio_1980s", "📻 80s Radio"), _p_btn("corporate_polite", "💼 Corporate")],
             [{"text": stk_lbl, "callback_data": stk_key}],
         ]
     }
@@ -444,30 +447,33 @@ async def telegram_webhook(request: Request) -> Dict[str, Any]:
             return {"ok": True}
 
         if cb_data.startswith("tts:"):
-            note_id = cb_data.split(":", 1)[1]
+            parts = cb_data.split(":")
+            note_id = parts[1]
+            persona_key = parts[2] if len(parts) > 2 and parts[2] in REPLY_PERSONAS else None
             note = get_note(note_id)
             if not note:
                 await answer_callback_query(cb_id, "Note expired — forward the voice note again.")
                 return {"ok": True}
 
+            persona_key = persona_key or note.get("reply_persona", "warm_grandchild")
+            p_cfg = REPLY_PERSONAS[persona_key]
             _inflight_callbacks.add(cb_data)
-            await answer_callback_query(cb_id, "🎙️ Sending warm voice reply...")
+            await answer_callback_query(cb_id, f"🎙️ Generating {p_cfg['short']} voice reply (~4s)...")
             await edit_reply_markup(chat_id, cb_msg_id, _tg_keyboard(note_id))
             await send_chat_action(chat_id, "record_voice")
             try:
-                audio = get_audio_reply(note_id)
-                if audio:
-                    wav_bytes = audio[0]
-                else:
-                    wav_bytes, mime = synthesize_voice_reply(
-                        text=note["analysis"]["suggested_reply_text"],
-                        style=note["analysis"].get("reply_voice_style", "warm, reassuring tone"),
-                    )
-                    set_reply_audio(note_id, wav_bytes, mime)
+                reply_text = rewrite_reply_for_persona(note["sender"], note["analysis"], persona_key)
+                wav_bytes, mime = synthesize_voice_reply(
+                    text=reply_text,
+                    style=p_cfg["style"],
+                    voice=p_cfg["voice"],
+                )
+                note["analysis"]["suggested_reply_text"] = reply_text
+                set_reply_audio(note_id, wav_bytes, mime, persona=persona_key)
                 await send_voice_reply(
                     chat_id=chat_id,
                     wav_bytes=wav_bytes,
-                    caption=f"🎙️ {note['analysis']['suggested_reply_text']}",
+                    caption=f"🎙️ [{p_cfg['short']}] {reply_text}",
                 )
                 _completed_callbacks.add(cb_data)
             finally:
