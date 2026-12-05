@@ -103,6 +103,30 @@ async def answer_callback_query(callback_query_id: str, text: str = "Done!") -> 
         )
 
 
+async def send_chat_action(chat_id: int, action: str) -> None:
+    """Show native Telegram typing/recording/uploading indicator immediately."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(
+                _api_url("sendChatAction"),
+                json={"chat_id": chat_id, "action": action},
+            )
+    except Exception:
+        pass
+
+
+async def edit_reply_markup(chat_id: int, message_id: int, reply_markup: Dict[str, Any]) -> None:
+    """Update inline button text immediately so users see progress and don't double-click."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            await client.post(
+                _api_url("editMessageReplyMarkup"),
+                json={"chat_id": chat_id, "message_id": message_id, "reply_markup": reply_markup},
+            )
+    except Exception:
+        pass
+
+
 async def set_webhook(webhook_url: str) -> Dict[str, Any]:
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(_api_url("setWebhook"), json={"url": webhook_url})

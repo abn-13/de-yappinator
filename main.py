@@ -41,8 +41,10 @@ from services.store import (  # noqa: E402
 from services.telegram_bot import (  # noqa: E402
     answer_callback_query,
     download_telegram_file,
+    edit_reply_markup,
     format_telegram_card,
     get_bot_token,
+    send_chat_action,
     send_message,
     send_photo,
     send_voice_reply,
@@ -54,6 +56,33 @@ BASE_DIR = Path(__file__).parent
 INDEX_HTML_PATH = BASE_DIR / "templates" / "index.html"
 EVAL_RESULTS_PATH = BASE_DIR / "eval_results.json"
 EVAL_AUDIO_DIR = BASE_DIR / "eval_audio_cache"
+_inflight_callbacks: set[str] = set()
+_completed_callbacks: set[str] = set()
+
+
+def _tg_keyboard(note_id: str) -> Dict[str, Any]:
+    tts_key = f"tts:{note_id}"
+    stk_key = f"sticker:{note_id}"
+    if tts_key in _inflight_callbacks:
+        tts_lbl = "⏳ Generating Voice Reply..."
+    elif tts_key in _completed_callbacks:
+        tts_lbl = "✅ Voice Reply Sent (Tap to Resend)"
+    else:
+        tts_lbl = "🎙️ Send Warm Voice Reply (3.8 TTS)"
+
+    if stk_key in _inflight_callbacks:
+        stk_lbl = "⏳ Printing Nano Banana Badge..."
+    elif stk_key in _completed_callbacks:
+        stk_lbl = "✅ Badge Printed (Tap to Resend)"
+    else:
+        stk_lbl = "🏷️ Print Yapper Trophy Badge (Nano Banana 2.1)"
+
+    return {
+        "inline_keyboard": [
+            [{"text": tts_lbl, "callback_data": tts_key}],
+            [{"text": stk_lbl, "callback_data": stk_key}],
+        ]
+    }
 
 
 class ReplyRequest(BaseModel):
@@ -402,17 +431,30 @@ async def telegram_webhook(request: Request) -> Dict[str, Any]:
 
     update = await request.json()
 
-    # 1. Handle inline button taps ("Send Voice Reply" or "Print Nano Banana Badge")
+    # 1. Handle inline button taps with dedupe lock + instant button progress + chat action
     callback = update.get("callback_query")
     if callback:
         cb_id = callback["id"]
         cb_data = callback.get("data", "")
         chat_id = callback["message"]["chat"]["id"]
+        cb_msg_id = callback["message"]["message_id"]
+
+        if cb_data in _inflight_callbacks:
+            await answer_callback_query(cb_id, "⏳ Already working on it — hang tight!")
+            return {"ok": True}
+
         if cb_data.startswith("tts:"):
             note_id = cb_data.split(":", 1)[1]
             note = get_note(note_id)
-            if note:
-                await answer_callback_query(cb_id, "Sending voice reply...")
+            if not note:
+                await answer_callback_query(cb_id, "Note expired — forward the voice note again.")
+                return {"ok": True}
+
+            _inflight_callbacks.add(cb_data)
+            await answer_callback_query(cb_id, "🎙️ Sending warm voice reply...")
+            await edit_reply_markup(chat_id, cb_msg_id, _tg_keyboard(note_id))
+            await send_chat_action(chat_id, "record_voice")
+            try:
                 audio = get_audio_reply(note_id)
                 if audio:
                     wav_bytes = audio[0]
@@ -427,13 +469,23 @@ async def telegram_webhook(request: Request) -> Dict[str, Any]:
                     wav_bytes=wav_bytes,
                     caption=f"🎙️ {note['analysis']['suggested_reply_text']}",
                 )
-            else:
-                await answer_callback_query(cb_id, "Note expired from memory.")
+                _completed_callbacks.add(cb_data)
+            finally:
+                _inflight_callbacks.discard(cb_data)
+                await edit_reply_markup(chat_id, cb_msg_id, _tg_keyboard(note_id))
+
         elif cb_data.startswith("sticker:"):
             note_id = cb_data.split(":", 1)[1]
             note = get_note(note_id)
-            if note:
-                await answer_callback_query(cb_id, "Printing Nano Banana 2.1 badge...")
+            if not note:
+                await answer_callback_query(cb_id, "Note expired — forward the voice note again.")
+                return {"ok": True}
+
+            _inflight_callbacks.add(cb_data)
+            await answer_callback_query(cb_id, "🍌 Printing your Nano Banana 2.1 badge (~5s)...")
+            await edit_reply_markup(chat_id, cb_msg_id, _tg_keyboard(note_id))
+            await send_chat_action(chat_id, "upload_photo")
+            try:
                 existing = get_sticker(note_id)
                 if existing:
                     img_bytes, mime = existing
@@ -453,8 +505,10 @@ async def telegram_webhook(request: Request) -> Dict[str, Any]:
                     caption=f"🏷️ {note['analysis'].get('sticker_title', 'YAP BADGE')} — {note['sender']} ({note['analysis'].get('yap_score', 0)}% Yap)",
                     mime_type=mime,
                 )
-            else:
-                await answer_callback_query(cb_id, "Note expired from memory.")
+                _completed_callbacks.add(cb_data)
+            finally:
+                _inflight_callbacks.discard(cb_data)
+                await edit_reply_markup(chat_id, cb_msg_id, _tg_keyboard(note_id))
         return {"ok": True}
 
     message = update.get("message") or update.get("edited_message")
@@ -523,13 +577,7 @@ async def telegram_webhook(request: Request) -> Dict[str, Any]:
         )
 
         card_html = format_telegram_card(sender_name, analysis)
-        reply_markup = {
-            "inline_keyboard": [
-                [{"text": "🎙️ Send Warm Voice Reply (3.8 TTS)", "callback_data": f"tts:{note['id']}"}],
-                [{"text": "🏷️ Print Yapper Trophy Badge (Nano Banana 2.1)", "callback_data": f"sticker:{note['id']}"}],
-            ]
-        }
-        await send_message(chat_id, card_html, reply_to_message_id=msg_id, reply_markup=reply_markup)
+        await send_message(chat_id, card_html, reply_to_message_id=msg_id, reply_markup=_tg_keyboard(note["id"]))
     except Exception as e:
         await send_message(chat_id, f"⚠️ Could not process voice note: {e}", reply_to_message_id=msg_id)
 

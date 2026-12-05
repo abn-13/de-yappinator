@@ -227,7 +227,8 @@
     .capture-bar {
       display: flex;
       align-items: center;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 16px;
@@ -650,6 +651,21 @@
     }
     .persona-btn:hover { color: var(--text); border-color: var(--border-strong); }
     .persona-btn.active { background: var(--text); color: #0b0c0e; border-color: var(--text); }
+    .persona-btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .inline-loader {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .inline-loader.show { display: flex; }
 
     .text-input {
       width: 100%;
@@ -872,7 +888,7 @@
             <span class="rec-dot"></span>
             <span id="recLabel">Record</span>
           </button>
-          <button id="cancelRecBtn" class="cancel-btn" onclick="cancelRecording()">Cancel</button>
+          <button id="cancelRecBtn" class="cancel-btn" onclick="cancelRecording()">✕ Cancel</button>
           <div class="wave-wrap">
             <canvas id="waveCanvas"></canvas>
           </div>
@@ -940,8 +956,9 @@
     let lastFeedSig = '';
     let personasMeta = {};
     let autoPlayNoteId = null;
-    // Track which drawer tab is open per note card so 3s polling never collapses what the user is inspecting
+    // Track which drawer tab is open per note card & active busy notes so 3s polling doesn't stomp optimistic UI
     const openDrawers = {};
+    const busyNotes = new Set();
 
     // Silky live waveform canvas
     let audioCtx = null;
@@ -1164,14 +1181,35 @@
     }
 
     async function generateReply(noteId, personaKey, sendToTelegram, rewriteInPersona = false) {
+      if (busyNotes.has(noteId)) return;
       const input = document.getElementById(`reply-text-${noteId}`);
       const text = input ? input.value.trim() : '';
       if (!rewriteInPersona && !text) return;
+
+      busyNotes.add(noteId);
       openDrawers[noteId] = 'reply';
+
+      // Instant optimistic UI: highlight clicked persona immediately & show inline spinner inside the card
+      const panel = document.getElementById(`dpanel-${noteId}-reply`);
+      if (panel) {
+        panel.querySelectorAll('.persona-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.persona === personaKey);
+          b.disabled = true;
+        });
+        panel.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      }
+      const loader = document.getElementById(`reply-loader-${noteId}`);
+      const loaderText = document.getElementById(`reply-loader-text-${noteId}`);
       const pName = personasMeta[personaKey]?.label || personaKey;
-      setToast(rewriteInPersona
-        ? `Rewriting reply in ${pName} style & voicing with Gemini 3.8 TTS...`
-        : 'Generating voice reply with Gemini 3.8 Flash TTS...');
+      if (loader && loaderText) {
+        loaderText.textContent = sendToTelegram
+          ? 'Sending voice bubble to Telegram...'
+          : (rewriteInPersona
+              ? `Rewriting in ${pName} style & voicing with Gemini 3.8 TTS (~4s)...`
+              : 'Synthesizing updated text with Gemini 3.8 TTS...');
+        loader.classList.add('show');
+      }
+
       try {
         const res = await fetch(`/api/reply/${noteId}`, {
           method: 'POST',
@@ -1185,18 +1223,22 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'TTS failed');
-        setToast('');
         autoPlayNoteId = noteId;
-        await refreshFeed(true);
       } catch (err) {
         setToast('TTS error: ' + err.message, true, false);
+      } finally {
+        busyNotes.delete(noteId);
+        await refreshFeed(true);
       }
     }
 
     async function printSticker(noteId, sendToTelegram, btn) {
-      if (btn) btn.disabled = true;
+      if (busyNotes.has(noteId)) return;
+      busyNotes.add(noteId);
       openDrawers[noteId] = 'telemetry';
-      setToast('Creating custom trophy badge with Gemini Nano Banana 2.1...');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Printing badge (~5s)...'; }
+      const loader = document.getElementById(`sticker-loader-${noteId}`);
+      if (loader) loader.classList.add('show');
       try {
         const res = await fetch(`/api/sticker/${noteId}`, {
           method: 'POST',
@@ -1205,12 +1247,11 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Sticker failed');
-        setToast('');
-        await refreshFeed(true);
       } catch (err) {
         setToast('Badge error: ' + err.message, true, false);
       } finally {
-        if (btn) btn.disabled = false;
+        busyNotes.delete(noteId);
+        await refreshFeed(true);
       }
     }
 
@@ -1323,7 +1364,7 @@
           <div class="nudge-pill">💛 <strong>Family nudge:</strong> ${esc(a.family_call_nudge)}</div>` : '';
 
         const personaBtns = personaEntries.map(([pk, pv]) => `
-          <button class="persona-btn ${n.reply_persona === pk ? 'active' : ''}" onclick="generateReply('${n.id}', '${pk}', false, true)">
+          <button class="persona-btn ${n.reply_persona === pk ? 'active' : ''}" data-persona="${pk}" onclick="generateReply('${n.id}', '${pk}', false, true)">
             ${esc(pv.label)}
           </button>`).join('');
 
@@ -1428,12 +1469,20 @@
                 <button class="btn-subtle" onclick="generateReply('${n.id}', '${esc(n.reply_persona)}', false, false)">Regenerate Voice</button>
                 ${tgVoiceBtn}
               </div>
+              <div id="reply-loader-${n.id}" class="inline-loader">
+                <div class="spinner"></div>
+                <span id="reply-loader-text-${n.id}">Generating voice reply...</span>
+              </div>
               ${n.reply_audio_url ? `<audio id="reply-audio-${n.id}" controls src="${esc(n.reply_audio_url)}"></audio>` : ''}
             </div>
 
             <div id="dpanel-${n.id}-telemetry" class="drawer-panel ${activeTab === 'telemetry' ? 'open' : ''}">
               ${decHtml}
               ${stickerBlock}
+              <div id="sticker-loader-${n.id}" class="inline-loader">
+                <div class="spinner"></div>
+                <span>Generating Nano Banana 2.1 trophy badge (~5s)...</span>
+              </div>
             </div>
           </article>
         `;
@@ -1447,6 +1496,7 @@
     }
 
     async function refreshFeed(force = false) {
+      if (!force && busyNotes.size > 0) return;
       try {
         const res = await fetch('/api/feed');
         const data = await res.json();
